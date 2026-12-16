@@ -73,7 +73,7 @@ func SignaturePad() templ.Component {
 			ctx = templ.InitializeContext(ctx)
 			templ_7745c5c3_Err = modules.APITable(modules.APITableProps{
 				Title:       "SignaturePad",
-				Description: "Renders a hidden POST form and a modal dialog for capturing a signature. The Caveat font is served from /_popui/assets/caveat.woff2 via the standard popui asset mount.",
+				Description: "Renders a hidden POST form and a modal dialog for capturing a signature. The Mynerve font is served from /_popui/assets/mynerve.woff2 via the standard popui asset mount.",
 				Items: []modules.APITableItem{
 					{Name: "Action", Type: "string", Default: "", Description: "Form POST action URL", Required: true},
 					{Name: "Signer", Type: "string", Default: "", Description: "Full name shown in the typed-signature preview", Required: true},

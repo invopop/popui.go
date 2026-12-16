@@ -66,11 +66,15 @@ func (s *buildOpts) run(_ *cobra.Command, _ []string) error {
 		log.Fatalf("Error: %v", err)
 	}
 	log.Printf("JS file published")
-	err = copyFile(path.Join(buildAssetsPath, "caveat.woff2"), path.Join(publicAssetPath, "caveat.woff2"))
+	err = copyFile(path.Join(buildAssetsPath, "mynerve.woff2"), path.Join(publicAssetPath, "mynerve.woff2"))
 	if err != nil {
 		log.Fatalf("Error: %v", err)
 	}
-	log.Printf("Caveat font published")
+	err = copyFile(path.Join(buildAssetsPath, "mynerve.LICENSE.txt"), path.Join(publicAssetPath, "mynerve.LICENSE.txt"))
+	if err != nil {
+		log.Fatalf("Error: %v", err)
+	}
+	log.Printf("Mynerve font published")
 	err = copyFile(path.Join(buildAssetsPath, "geist-mono.woff2"), path.Join(publicAssetPath, "geist-mono.woff2"))
 	if err != nil {
 		log.Fatalf("Error: %v", err)

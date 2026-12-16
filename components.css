@@ -2,7 +2,7 @@
    weights the system uses — 400, 500, 600 — are real faces everywhere, not
    whatever monospace happens to be installed. One variable file covers the
    whole weight range. The URL assumes the standard /_popui asset mount, as
-   the SignaturePad's Caveat face does. */
+   the SignaturePad's Mynerve face does. */
 @font-face {
   font-family: "Geist Mono";
   font-style: normal;
