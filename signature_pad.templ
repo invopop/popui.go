@@ -7,7 +7,7 @@ import "github.com/invopop/popui.go/props"
 // and script. Render SignaturePad before any trigger buttons so that
 // window.popuiSignPad is defined before the onclick fires. The caller places
 // the trigger button with onclick="popuiSignPad.open()" and can read the result
-// from the "signature" hidden field as a PNG data-URI (typed name rendered in Mynerve, or drawn image).
+// from the "signature" hidden field as a PNG data-URI (typed name rendered in Playpen Sans, or drawn image).
 //
 // Note: only one SignaturePad per page is supported (fixed element IDs, single global API).
 templ SignaturePad(opts ...props.SignaturePad) {
@@ -54,7 +54,7 @@ templ SignaturePad(opts ...props.SignaturePad) {
 
 templ signaturePadStyles() {
 	<style>
-		@font-face { font-family: 'Mynerve'; font-style: normal; font-weight: 400; font-display: block; src: url('/_popui/assets/mynerve.woff2') format('woff2'); }
+		@font-face { font-family: 'Playpen Sans'; font-style: normal; font-weight: 500; font-display: block; src: url('/_popui/assets/playpen-sans.woff2') format('woff2'); }
 		.popui-sign-dialog { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); margin: 0; border: 0; border-radius: 0.75rem; padding: 0; width: min(92vw, 560px); box-shadow: 0 10px 40px rgba(0,0,0,0.25); background: var(--color-background); color: var(--color-foreground); }
 		.popui-sign-dialog::backdrop { background: rgba(0,0,0,0.5); }
 		.popui-sign-dialog-body { display: flex; flex-direction: column; gap: 1rem; padding: 1rem 1.5rem 1.5rem; }
@@ -68,7 +68,7 @@ templ signaturePadStyles() {
 		@keyframes popui-sign-shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-1px)} 75%{transform:translateX(1px)} }
 		.popui-sign-canvas-error { animation: popui-sign-shake 0.3s ease; border-color: var(--color-border-critical-bold) !important; }
 		#popui-sign-choose-view, #popui-sign-draw-view { display: flex; flex-direction: column; gap: 1rem; }
-		.popui-sign-typed-preview { width: 100%; height: 260px; border: 1px solid var(--color-border); border-radius: 0.5rem; background: var(--color-background-default-secondary); display: flex; align-items: center; justify-content: center; padding: 0 1rem; overflow: hidden; white-space: nowrap; font-family: 'Mynerve', cursive; font-weight: 400; font-size: 4rem; line-height: 1; color: var(--color-foreground); }
+		.popui-sign-typed-preview { width: 100%; height: 260px; border: 1px solid var(--color-border); border-radius: 0.5rem; background: var(--color-background-default-secondary); display: flex; align-items: center; justify-content: center; padding: 0 1rem; overflow: hidden; white-space: nowrap; font-family: 'Playpen Sans', cursive; font-weight: 500; font-size: 4rem; line-height: 1; color: var(--color-foreground); }
 		@media (max-height: 600px) { .popui-sign-canvas, .popui-sign-typed-preview { height: 120px; } }
 	</style>
 }
@@ -124,13 +124,13 @@ templ signaturePadScript() {
 			const drawView = document.getElementById("popui-sign-draw-view");
 			const tabsEl = document.getElementById("popui-sign-tabs");
 			const typedPreview = document.getElementById("popui-sign-typed-preview");
-			if (document.fonts && document.fonts.load) { document.fonts.load("400 96px Mynerve"); }
+			if (document.fonts && document.fonts.load) { document.fonts.load("500 96px 'Playpen Sans'"); }
 			let mode = "generated";
-			function mynerveFont(px) { return "400 " + px + "px Mynerve, cursive"; }
+			function playpenFont(px) { return "500 " + px + "px 'Playpen Sans', cursive"; }
 			function fittedSize(text, maxW, base, min) {
 				const cx = document.createElement("canvas").getContext("2d");
 				if (!cx) return base;
-				cx.font = mynerveFont(base);
+				cx.font = playpenFont(base);
 				const w = cx.measureText(text).width;
 				if (w <= maxW || w === 0) return base;
 				return Math.max(min, Math.floor(base * maxW / w));
