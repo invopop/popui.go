@@ -39,7 +39,7 @@ templ App(opts ...props.App) {
 			{ children... }
 		}
 	} else {
-		@HTML() {
+		@document(p.Lang) {
 			@Head(props.Head{
 				Title:       p.Title,
 				Description: p.Description,

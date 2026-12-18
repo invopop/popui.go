@@ -12,8 +12,19 @@ import (
 // the body becomes the scrolling element, percentage heights resolve
 // old-school, and position:sticky quietly fails to stick.
 templ HTML() {
+	@document("") {
+		{ children... }
+	}
+}
+
+// document renders HTML with an optional `lang` attribute on `<html>`.
+templ document(lang string) {
 	<!DOCTYPE html>
-	<html>
+	<html
+		if lang != "" {
+			lang={ lang }
+		}
+	>
 		{ children... }
 	</html>
 }
