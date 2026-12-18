@@ -118,6 +118,7 @@ func App() templ.Component {
 				Items: []modules.APITableItem{
 					{Name: "Title", Type: "string", Default: "", Description: "Page title displayed in browser tab"},
 					{Name: "Description", Type: "string", Default: "", Description: "Meta description for SEO"},
+					{Name: "Lang", Type: "string", Default: "", Description: "Language of the page, such as \"en\" or \"cs\", set as the lang attribute of the <html> element"},
 					{Name: "AccentColor", Type: "string", Default: "", Description: "Accent color for the application"},
 					{Name: "Head", Type: "templ.Component", Default: "nil", Description: "Additional content to include in the <head> section"},
 					{Name: "FillViewport", Type: "bool", Default: "false", Description: "Pin the document to the viewport height and stop the body from scrolling, so the App's h-full grid resolves and scrolling happens inside the content rather than the page. Required for a Table with StickyHeader to pin. Safe in an embedded iframe; leave false for normal scrolling documents"},
