@@ -92,6 +92,14 @@
   const display = (v) => (v == null ? "" : typeof v === "object" ? canonical(v) : String(v));
   // Results JSON can't hold, such as 1e308 * 10, are null.
   const finite = (n) => (Number.isFinite(n) ? n : null);
+  // Values read from the data are null where missing, as are numbers Go
+  // couldn't read either, such as 1e400.
+  const read = (v) => (v === undefined || (isNum(v) && !Number.isFinite(v)) ? null : v);
+  // Strings an expression builds are null past maxString characters, as
+  // expr.MaxString says, so values building on each other can't exhaust
+  // memory.
+  const maxString = 1 << 20;
+  const built = (s) => (s.length <= maxString ? s : null);
   const truthy = (v) => Boolean(v);
   const index = /^(0|[1-9]\d*)$/;
   const member = (obj, key) => {
@@ -99,9 +107,9 @@
     if (!isStr(key) || unsafeKeys.has(key)) return null;
     if (Array.isArray(obj)) {
       if (key === "length") return obj.length;
-      return index.test(key) && Number(key) < obj.length ? (obj[key] ?? null) : null;
+      return index.test(key) && Number(key) < obj.length && own(obj, key) ? read(obj[key]) : null;
     }
-    return own(obj, key) ? (obj[key] ?? null) : null;
+    return own(obj, key) ? read(obj[key]) : null;
   };
   const equal = (a, b) => (a == null ? b == null : typeof a === "object" ? false : a === b);
   const itemField = (item, path) => path.split(".").reduce(member, item);
@@ -113,12 +121,22 @@
     filter: list((l, f, v) => l.filter((item) => equal(itemField(item, f), v))),
     map: list((l, f) => l.map((item) => itemField(item, f))),
     count: ([v]) => (Array.isArray(v) || isStr(v) ? v.length : v != null && typeof v === "object" ? Object.keys(v).length : null),
-    join: ([l, sep = ", "]) => (Array.isArray(l) && isStr(sep) ? l.map(display).join(sep) : null),
+    join: ([l, sep = ", "]) => {
+      if (!Array.isArray(l) || !isStr(sep)) return null;
+      let n = sep.length * Math.max(l.length - 1, 0);
+      const parts = [];
+      for (const item of l) {
+        const s = display(item);
+        if ((n += s.length) > maxString) return null;
+        parts.push(s);
+      }
+      return parts.join(sep);
+    },
     contains: ([v, x]) => (Array.isArray(v) ? v.some((item) => equal(item, x)) : isStr(v) ? (isStr(x) ? v.includes(x) : null) : null),
-    lower: str((s) => s.toLowerCase()),
-    upper: str((s) => s.toUpperCase()),
+    lower: str((s) => built(s.toLowerCase())),
+    upper: str((s) => built(s.toUpperCase())),
     trim: str((s) => s.trim()),
-    string: ([v]) => display(v),
+    string: ([v]) => built(display(v)),
     number: ([v]) => {
       if (isNum(v)) return v;
       if (!isStr(v) || !numberText.test(v.trim())) return null;
@@ -140,7 +158,7 @@
       case "v":
         return args[0];
       case "var":
-        return unsafeKeys.has(args[0]) ? null : own(data, args[0]) ? (data[args[0]] ?? null) : null;
+        return unsafeKeys.has(args[0]) ? null : own(data, args[0]) ? read(data[args[0]]) : null;
       case "get":
         return member(ev(args[0]), ev(args[1]));
       case "call": {
@@ -172,7 +190,10 @@
         return !equal(a, b);
       case "+":
         if (isNum(a) && isNum(b)) return finite(a + b);
-        return isStr(a) || isStr(b) ? display(a) + display(b) : null;
+        if (!isStr(a) && !isStr(b)) return null;
+        const x = display(a);
+        const y = display(b);
+        return x.length + y.length <= maxString ? x + y : null;
     }
     if (op in compare) return (isNum(a) && isNum(b)) || (isStr(a) && isStr(b)) ? compare[op](a, b) : false;
     if (op in arithmetic) return isNum(a) && isNum(b) ? arithmetic[op](a, b) : null;

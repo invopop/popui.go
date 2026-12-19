@@ -66,6 +66,12 @@ const (
 	MaxLength = 1000
 	// MaxDepth is how deeply operators, calls and members may nest.
 	MaxDepth = 32
+	// MaxString is the most characters a string built by an expression,
+	// by "+", join, lower, upper or string, may have; longer results are
+	// null, so values that build on each other can't exhaust memory.
+	// Characters are counted as JavaScript counts them, in UTF-16 code
+	// units, so the browser gives the same results.
+	MaxString = 1 << 20
 )
 
 // unsafeKeys are names that reach JavaScript object prototypes, so they
@@ -98,7 +104,7 @@ var Functions = []Function{
 	{Name: "lower", Min: 1, Max: 1, Signature: "lower(string)", Doc: "The string in lower case.", call: strFn(lower)},
 	{Name: "upper", Min: 1, Max: 1, Signature: "upper(string)", Doc: "The string in upper case.", call: strFn(upper)},
 	{Name: "trim", Min: 1, Max: 1, Signature: "trim(string)", Doc: "The string without leading and trailing white space.", call: strFn(trim)},
-	{Name: "string", Min: 1, Max: 1, Signature: "string(value)", Doc: "The value as text, as a placeholder shows it.", call: func(a []any) any { return Display(a[0]) }},
+	{Name: "string", Min: 1, Max: 1, Signature: "string(value)", Doc: "The value as text, as a placeholder shows it.", call: func(a []any) any { return built(Display(a[0])) }},
 	{Name: "number", Min: 1, Max: 1, Signature: "number(value)", Doc: "A number, or a string holding one such as '12.5', as a number; otherwise null.", call: fnNumber},
 }
 
@@ -633,7 +639,11 @@ func evalBinary(op string, a, b any) any {
 		_, xs := a.(string)
 		_, ys := b.(string)
 		if xs || ys {
-			return Display(a) + Display(b)
+			da, db := Display(a), Display(b)
+			if textLen(da)+textLen(db) > MaxString {
+				return nil
+			}
+			return da + db
 		}
 		return nil
 	}
@@ -961,7 +971,7 @@ func fnCount(a []any) any {
 	case map[string]any:
 		return float64(len(v))
 	case string:
-		return float64(len(utf16.Encode([]rune(v))))
+		return float64(textLen(v))
 	}
 	return nil
 }
@@ -980,8 +990,12 @@ func fnJoin(a []any) any {
 		sep = s
 	}
 	parts := make([]string, len(list))
+	n := textLen(sep) * max(len(list)-1, 0)
 	for i, item := range list {
 		parts[i] = Display(item)
+		if n += textLen(parts[i]); n > MaxString {
+			return nil
+		}
 	}
 	return strings.Join(parts, sep)
 }
@@ -1028,8 +1042,31 @@ func strFn(fn func(string) string) func([]any) any {
 		if !ok {
 			return nil
 		}
-		return fn(s)
+		return built(fn(s))
 	}
+}
+
+// textLen is the length of a string as JavaScript counts it, in UTF-16
+// code units.
+func textLen(s string) int {
+	n := 0
+	for _, r := range s {
+		if r > 0xffff {
+			n += 2
+		} else {
+			n++
+		}
+	}
+	return n
+}
+
+// built is a string an expression built, or null if it's longer than
+// MaxString.
+func built(s string) any {
+	if textLen(s) > MaxString {
+		return nil
+	}
+	return s
 }
 
 var numberText = regexp.MustCompile(`^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$`)

@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"unicode/utf16"
 
 	"github.com/invopop/popui.go/jsonui/expr"
 )
@@ -171,6 +172,43 @@ func TestLimits(t *testing.T) {
 	}
 	if _, err := expr.Parse("'" + strings.Repeat("x", expr.MaxLength) + "'"); err == nil {
 		t.Error("long source parsed")
+	}
+}
+
+// stringLimitCases check expr.MaxString, counted in UTF-16 code units as
+// JavaScript counts them, with the lengths of the results, or -1 for null.
+// jsonui/tests/expr.test.cjs checks the same cases.
+var stringLimitCases = []struct {
+	src  string
+	want int
+}{
+	{"half + half", 1 << 20},
+	{"half + half + 'y'", -1},
+	{"astral + half", 1 << 20},
+	{"astral + half + 'y'", -1},
+	{"join(halves, '')", 1 << 20},
+	{"join(halves)", -1},
+	{"string(halves)", -1},
+	{"upper(sharp)", -1},
+	{"lower(sharp)", 1<<19 + 1},
+}
+
+func TestStringLimit(t *testing.T) {
+	half := strings.Repeat("x", 1<<19)
+	data := expr.Data(map[string]any{
+		"half":   half,
+		"astral": strings.Repeat("😀", 1<<18),
+		"halves": []any{half, half},
+		"sharp":  strings.Repeat("ß", 1<<19+1),
+	})
+	for _, tc := range stringLimitCases {
+		got := -1
+		if s, ok := expr.MustParse(tc.src).Eval(data).(string); ok {
+			got = len(utf16.Encode([]rune(s)))
+		}
+		if got != tc.want {
+			t.Errorf("%s: length %d, want %d", tc.src, got, tc.want)
+		}
 	}
 }
 

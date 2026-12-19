@@ -131,7 +131,7 @@ func (b *panelBuilder) livePath(path string) (string, bool, error) {
 	if len(b.loops) > 0 {
 		root, _, _ := strings.Cut(path, ".")
 		if root == loopItem || root == loopIndex {
-			return alpinePath(path), true, nil
+			return b.readPath(path), true, nil
 		}
 	}
 	if b.data == nil {
@@ -157,7 +157,7 @@ func (b *panelBuilder) each(n *Node) (templ.Component, error) {
 		}
 	}
 	computed := b.isComputed(n.Each) || b.itemPath(n.Each) && b.inComputedLoop()
-	if b.isComputed(n.Each) {
+	if computed {
 		list = "(" + list + " ?? [])" // a computed list may be null
 	}
 	item := *n

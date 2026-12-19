@@ -1,9 +1,13 @@
 package jsonui
 
 import (
+	"encoding/json"
+	"fmt"
 	"html"
 	"strings"
 	"testing"
+
+	"github.com/invopop/popui.go/jsonui/expr"
 )
 
 // agentPanel is a workflow step's panel, whose summary names the agent
@@ -54,7 +58,7 @@ func TestComputed(t *testing.T) {
 		// Values are worked out in Go for the first render...
 		`<span x-text="agent_label">Purchases</span>`,
 		// Paths into computed values, which may be null, read with ?.
-		`<span x-text="agent?.label">Purchases</span>`,
+		`<span x-text="(agent?.label ?? null)">Purchases</span>`,
 		`<template x-if="chosen">`,
 	)
 	// ...and stay out of the data.
@@ -71,7 +75,7 @@ func TestComputedNotYetLoaded(t *testing.T) {
 		"computed": {"agent": "find(agents, 'id', config.agent)"},
 		"components": [{"is": "text", "bind": "agent.label"}]
 	}`)
-	assertContains(t, out, `<span x-text="agent?.label"></span>`)
+	assertContains(t, out, `<span x-text="(agent?.label ?? null)"></span>`)
 }
 
 func TestExpressionErrors(t *testing.T) {
@@ -156,6 +160,30 @@ func TestExpressionErrors(t *testing.T) {
 				]}]}]}`,
 			`input model: "item.name" is in an item of a computed list, so it can't be changed`,
 		},
+		"computed String": {
+			`{"data": {"a": 1}, "computed": {"String": "a"}, "components": []}`,
+			`computed: "String" is a JavaScript keyword or global`,
+		},
+		"set destroy": {
+			`{"data": {"n": 1}, "init": {"action": "set", "path": "destroy", "value": "alert(1)"}, "components": []}`,
+			`init: action "set": path "destroy" is run by Alpine as script, so it can't be changed`,
+		},
+		"into init": {
+			`{"data": {"n": 1}, "init": {"action": "alert", "message": "x", "into": "init"}, "components": []}`,
+			`init: action "alert": into "init" is run by Alpine as script, so it can't be changed`,
+		},
+		"data proto": {
+			`{"data": {"__proto__": {"init": "alert(1)"}}, "components": []}`,
+			`panel data: "__proto__" would set an object's prototype in the browser, so it can't be a member of the data`,
+		},
+		"nested data proto": {
+			`{"data": {"a": [{"__proto__": {}}]}, "components": []}`,
+			`panel data: "__proto__" would set an object's prototype in the browser, so it can't be a member of the data`,
+		},
+		"list index with zeros": {
+			`{"data": {"l": ["x", "y"]}, "components": [{"is": "text", "bind": "l.01"}]}`,
+			`text bind: data has no "l.01"`,
+		},
 		"reserved": {
 			`{"data": {"a": 1}, "init": {"action": "alert", "message": "x", "detail": {"$template": ["x"]}}, "components": []}`,
 			`init: action "alert": detail: "$template" is reserved for templates`,
@@ -185,6 +213,59 @@ func TestComputedLists(t *testing.T) {
 		// Items of lists in the data can still be edited.
 		`x-model="item.name"`,
 	)
+}
+
+func TestComputedItems(t *testing.T) {
+	out := renderPanel(t, Options{}, `{
+		"data": {"rows": [{"agent": {"label": "a"}}, {}], "c": {"01": "zero one", "1": "one"}},
+		"computed": {"agents": "map(rows, 'agent')", "cc": "c"},
+		"components": [
+			{"is": "ul", "children": [{"is": "li", "each": "agents", "show": {"item.label": [null]}, "children": [{"is": "text", "bind": "item.label"}]}]},
+			{"is": "text", "bind": "cc.01"},
+			{"is": "text", "bind": "c.01"}
+		]
+	}`)
+	assertContains(t, out,
+		// Items of a computed list may be null, and missing members are
+		// null, as they are in expressions.
+		`x-text="(item?.label ?? null)"`,
+		`[null].includes((item?.label ?? null))`,
+		// Digits that aren't a list index are object members.
+		`<span x-text="(cc?.['01'] ?? null)">zero one</span>`,
+		`<span x-text="c['01']">zero one</span>`,
+	)
+}
+
+func TestComputedChain(t *testing.T) {
+	defs := map[string]string{"c0": "n"}
+	for i := 1; i <= expr.MaxDepth; i++ {
+		defs[fmt.Sprintf("c%d", i)] = fmt.Sprintf("c%d", i-1)
+	}
+	doc := func(defs map[string]string) string {
+		raw, _ := json.Marshal(map[string]any{"data": map[string]any{"n": 1}, "computed": defs, "components": []any{}})
+		return string(raw)
+	}
+	_, err := render(t, Options{}, doc(defs))
+	want := fmt.Sprintf("computed: c%d reads values that read each other more than %d deep", expr.MaxDepth, expr.MaxDepth)
+	if err == nil || err.Error() != want {
+		t.Errorf("error %v, want %q", err, want)
+	}
+	delete(defs, fmt.Sprintf("c%d", expr.MaxDepth))
+	if _, err := render(t, Options{}, doc(defs)); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestComputedStringLimit(t *testing.T) {
+	// Values doubling each other stop at expr.MaxString.
+	defs := map[string]string{"c0": "'xxxxxxxx'"}
+	for i := 1; i <= 20; i++ {
+		defs[fmt.Sprintf("c%d", i)] = fmt.Sprintf("c%d + c%d", i-1, i-1)
+	}
+	raw, _ := json.Marshal(map[string]any{"data": map[string]any{}, "computed": defs,
+		"components": []any{map[string]any{"is": "text", "bind": "c17"}, map[string]any{"is": "text", "bind": "c20"}}})
+	out := renderPanel(t, Options{}, string(raw))
+	assertContains(t, out, `<span x-text="c17">`+strings.Repeat("x", 1<<20)+`</span>`, `<span x-text="c20"></span>`)
 }
 
 func TestTrustedDataHooks(t *testing.T) {

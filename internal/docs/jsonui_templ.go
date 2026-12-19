@@ -777,20 +777,20 @@ func jsonUI() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, ".</li><li>+ adds numbers and joins text when either side is a string, with null as nothing. ! && || and conditions treat null, false, 0 and \"\" as false, as JavaScript does; && and || give true or false.</li><li>A placeholder shows null as nothing, and lists and objects as JSON. Placeholders that are only data paths work as they always have.</li><li>Computed values can read each other but not in a cycle, and aren't part of the data actions send, such as a snapshot or \"dispatch\". Their first values are worked out when the panel is rendered.</li><li>Computed values can't be changed: \"model\", \"set\", \"into\" and \"busy\" can't write to them, nor to the items of an \"each\" over a computed list, which may be the items of a list in the data.</li><li>A computed value may be null, such as an item not found in a list, so binds of paths into it, such as ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, ".</li><li>+ adds numbers and joins text when either side is a string, with null as nothing. ! && || and conditions treat null, false, 0 and \"\" as false, as JavaScript does; && and || give true or false.</li><li>A placeholder shows null as nothing, and lists and objects as JSON. Placeholders that are only data paths work as they always have.</li><li>Computed values can read each other, but not in a cycle nor in a chain more than 32 deep, and aren't part of the data actions send, such as a snapshot or \"dispatch\". Their first values are worked out when the panel is rendered.</li><li>Computed values can't be changed: \"model\", \"set\", \"into\" and \"busy\" can't write to them, nor to the items of an \"each\" over a computed list, which may be the items of a list in the data.</li><li>A computed value may be null, such as an item not found in a list, as may the items of a computed list, such as those map gives. Binds, \"show\" conditions and \"each\" lists of paths into them, such as ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var35 string
 			templ_7745c5c3_Var35, templ_7745c5c3_Err = templ.JoinStringErrs(`"agent.label"`)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/docs/jsonui.templ`, Line: 170, Col: 127}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/docs/jsonui.templ`, Line: 170, Col: 224}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var35))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, ", show nothing rather than failing, and \"each\" over a null list repeats nothing.</li><li>Computed names are plain identifiers not already in the data. They can't start with $, nor be item, index, init, destroy or a JavaScript keyword such as class or true.</li><li>Numbers that overflow, such as ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, ", read null rather than failing, and \"each\" over a null list repeats nothing.</li><li>Computed names are plain identifiers not already in the data. They can't start with $, nor be item, index, init, destroy, a JavaScript keyword such as class or true, or String, which the panel's bindings use.</li><li>Numbers that overflow, such as ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -803,7 +803,7 @@ func jsonUI() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 26, ", give null. Text functions and lists or objects shown as text give the same result in Go and in the browser: lists and objects are written as JSON with their members sorted.</li><li>In strict mode every name an expression reads must be in the data or the computed values. Members aren't checked, as the data may be filled in later, such as a list the host loads.</li></ul></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 26, ", give null, as does text built with +, join, lower, upper or string that would be longer than 1,048,576 characters (UTF-16 code units, as JavaScript counts them). Text functions and lists or objects shown as text give the same result in Go and in the browser: lists and objects are written as JSON with their members sorted.</li><li>In strict mode every name an expression reads must be in the data or the computed values. Members aren't checked, as the data may be filled in later, such as a list the host loads.</li></ul></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -841,7 +841,7 @@ func jsonUI() templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 28, "<ul class=\"list-disc pl-5 flex flex-col gap-1 text-foreground-default-secondary\"><li>Alpine directives, event handler attributes or htmx attributes in props or bound values</li><li>URLs that can run script, such as javascript:, in props or bound values</li><li>text binds, \"each\" lists and \"show\" conditions that aren't paths in the panel's data</li><li>data paths through __proto__, prototype or constructor</li><li>actions the host hasn't allowed, or unknown handlers</li><li>expressions that don't parse, or that read names the panel's data and computed values don't have</li><li>data with an init or destroy member, which Alpine runs as script</li></ul>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 28, "<ul class=\"list-disc pl-5 flex flex-col gap-1 text-foreground-default-secondary\"><li>Alpine directives, event handler attributes or htmx attributes in props or bound values</li><li>URLs that can run script, such as javascript:, in props or bound values</li><li>text binds, \"each\" lists and \"show\" conditions that aren't paths in the panel's data</li><li>data paths through __proto__, prototype or constructor</li><li>actions the host hasn't allowed, or unknown handlers</li><li>expressions that don't parse, or that read names the panel's data and computed values don't have</li><li>data with an init or destroy member, which Alpine runs as script, or actions that write to them</li><li>data with a __proto__ member anywhere, which would set an object's prototype in the browser</li></ul>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -967,7 +967,7 @@ func jsonUI() templ.Component {
 					var templ_7745c5c3_Var44 string
 					templ_7745c5c3_Var44, templ_7745c5c3_Err = templ.JoinStringErrs("https://assets.invopop.com/popui/<version>/")
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/docs/jsonui.templ`, Line: 211, Col: 132}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/docs/jsonui.templ`, Line: 212, Col: 132}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var44))
 					if templ_7745c5c3_Err != nil {

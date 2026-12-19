@@ -908,7 +908,7 @@ func alpinePath(path string) string {
 				out.WriteByte('.')
 			}
 			out.WriteString(key)
-		case strings.Trim(key, "0123456789") == "":
+		case arrayIndex.MatchString(key):
 			out.WriteString("[" + key + "]")
 		default:
 			out.WriteString("['" + key + "']")
@@ -916,6 +916,10 @@ func alpinePath(path string) string {
 	}
 	return out.String()
 }
+
+// arrayIndex matches the path segments that are list indexes, as
+// JavaScript writes them: other digits, such as "01", are object members.
+var arrayIndex = regexp.MustCompile(`^(0|[1-9][0-9]*)$`)
 
 // unsafeKeys are path segments that reach JavaScript object prototypes.
 var unsafeKeys = []string{"__proto__", "prototype", "constructor"}
@@ -980,7 +984,7 @@ func lookup(data map[string]any, path string) (any, error) {
 				continue
 			}
 			i, err := strconv.Atoi(key)
-			if err != nil || i < 0 || i >= len(v) {
+			if err != nil || !arrayIndex.MatchString(key) || i >= len(v) {
 				return nil, fmt.Errorf("data has no %q", path)
 			}
 			cur = v[i]

@@ -64,6 +64,43 @@ test("expressions don't reach prototypes or globals", () => {
   assert.throws(() => evaluate(["call", "eval", ["v", "1"]], data), /unknown function/);
 });
 
+test("strings stop at the limit Go has", () => {
+  const { window } = load();
+  const { evaluate } = window.popui.expr;
+  // As TestStringLimit in jsonui/expr, with the trees Go builds for them.
+  const half = "x".repeat(1 << 19);
+  const data = { half, astral: "😀".repeat(1 << 18), halves: [half, half], sharp: "ß".repeat((1 << 19) + 1) };
+  const v = (name) => ["var", name];
+  const cases = [
+    [["+", v("half"), v("half")], 1 << 20],
+    [["+", ["+", v("half"), v("half")], ["v", "y"]], -1],
+    [["+", v("astral"), v("half")], 1 << 20],
+    [["+", ["+", v("astral"), v("half")], ["v", "y"]], -1],
+    [["call", "join", v("halves"), ["v", ""]], 1 << 20],
+    [["call", "join", v("halves")], -1],
+    [["call", "string", v("halves")], -1],
+    [["call", "upper", v("sharp")], -1],
+    [["call", "lower", v("sharp")], (1 << 19) + 1],
+  ];
+  for (const [tree, want] of cases) {
+    const got = evaluate(tree, data);
+    assert.equal(got === null ? -1 : got.length, want, JSON.stringify(tree));
+  }
+});
+
+test("reads give null for inherited list items and numbers JSON can't hold", () => {
+  const { window } = load();
+  const { evaluate } = window.popui.expr;
+  const lines = [];
+  lines.length = 1;
+  Object.setPrototypeOf(lines, Object.assign(Object.create(Array.prototype), { 0: "inherited" }));
+  const data = { lines, n: Infinity, o: { n: -Infinity }, l: [NaN] };
+  assert.equal(evaluate(["get", ["var", "lines"], ["v", 0]], data), null);
+  assert.equal(evaluate(["??", ["var", "n"], ["v", 0]], data), 0);
+  assert.equal(evaluate(["??", ["get", ["var", "o"], ["v", "n"]], ["v", 0]], data), 0);
+  assert.equal(evaluate(["??", ["get", ["var", "l"], ["v", 0]], ["v", 0]], data), 0);
+});
+
 test("action params fill in templates", async () => {
   const { window } = load();
   let got;

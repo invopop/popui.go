@@ -59,13 +59,16 @@ func (b *panelBuilder) computed(defs map[string]string) (string, error) {
 	}
 
 	// Values may read each other, in any order but not in a cycle, as
-	// jsonui.js evaluates them as getters that would never return.
+	// jsonui.js evaluates them as getters that would never return, nor in
+	// a chain longer than expr.MaxDepth, as each getter reads the next
+	// within its own evaluation.
 	data := maps.Clone(b.data)
 	const (
 		evaluating = 1
 		done       = 2
 	)
 	state := map[string]int{}
+	depth := map[string]int{} // the longest chain of values each reads
 	var vars expr.Vars
 	var value func(name string, chain []string) error
 	value = func(name string, chain []string) error {
@@ -76,12 +79,17 @@ func (b *panelBuilder) computed(defs map[string]string) (string, error) {
 			return fmt.Errorf("computed: %s read each other", strings.Join(append(chain, name), " → "))
 		}
 		state[name] = evaluating
+		depth[name] = 1
 		for _, dep := range exprs[name].Names() {
 			if _, ok := exprs[dep]; ok {
 				if err := value(dep, append(chain, name)); err != nil {
 					return err
 				}
+				depth[name] = max(depth[name], depth[dep]+1)
 			}
+		}
+		if depth[name] > expr.MaxDepth {
+			return fmt.Errorf("computed: %s reads values that read each other more than %d deep", name, expr.MaxDepth)
 		}
 		data[name] = exprs[name].Eval(vars)
 		state[name] = done
@@ -108,14 +116,15 @@ func (b *panelBuilder) computed(defs map[string]string) (string, error) {
 var alpineHooks = []string{"init", "destroy"}
 
 // reservedNames can't name computed values, as Alpine expressions would
-// read them as JavaScript rather than as the value.
+// read them as JavaScript rather than as the value, or as the bindings
+// the panel renders use them, such as String.
 var reservedNames = []string{
 	"arguments", "await", "break", "case", "catch", "class", "const", "continue",
 	"debugger", "default", "delete", "do", "else", "enum", "eval", "export",
 	"extends", "false", "finally", "for", "function", "if", "implements",
 	"import", "in", "Infinity", "instanceof", "interface", "let", "NaN", "new",
 	"null", "package", "private", "protected", "public", "return", "static",
-	"super", "switch", "this", "throw", "true", "try", "typeof", "undefined",
+	"String", "super", "switch", "this", "throw", "true", "try", "typeof", "undefined",
 	"var", "void", "while", "with", "yield",
 }
 
@@ -127,7 +136,10 @@ func ReservedNames() []string {
 }
 
 // checkDataKeys rejects, in strict mode, data with members Alpine would run
-// as script when the panel starts or is removed.
+// as script when the panel starts or is removed, and data with a
+// "__proto__" member, which sets an object's prototype in x-data, as it's
+// read as a JavaScript object, so the panel could give the data such
+// members without having them.
 func (b *panelBuilder) checkDataKeys() error {
 	if b.opts.Trusted || b.data == nil {
 		return nil
@@ -137,7 +149,24 @@ func (b *panelBuilder) checkDataKeys() error {
 			return fmt.Errorf("panel data: %q is run by Alpine as script, so it can't be a member of the data", k)
 		}
 	}
+	if hasProto(b.data) {
+		return errors.New(`panel data: "__proto__" would set an object's prototype in the browser, so it can't be a member of the data`)
+	}
 	return nil
+}
+
+func hasProto(v any) bool {
+	switch v := v.(type) {
+	case map[string]any:
+		for k, item := range v {
+			if k == "__proto__" || hasProto(item) {
+				return true
+			}
+		}
+	case []any:
+		return slices.ContainsFunc(v, hasProto)
+	}
+	return false
 }
 
 // checkNames checks, in strict mode, that an expression only reads names
@@ -180,8 +209,12 @@ func (b *panelBuilder) lookup(path string) (any, error) {
 
 // writable checks that a path the panel writes to isn't a computed value,
 // which can only be read, nor an item of a computed list, whose items may
-// be those of another list in the data.
+// be those of another list in the data, nor, in strict mode, a member of
+// the data that Alpine would run as script.
 func (b *panelBuilder) writable(path string) error {
+	if !b.opts.Trusted && slices.Contains(alpineHooks, path) {
+		return fmt.Errorf("%q is run by Alpine as script, so it can't be changed", path)
+	}
 	if b.isComputed(path) {
 		return fmt.Errorf("%q is computed, so it can't be changed", path)
 	}
@@ -204,26 +237,30 @@ func (b *panelBuilder) inComputedLoop() bool {
 }
 
 // readPath writes a data path as the Alpine expression that reads it. A
-// computed value may be null, such as an item not found in a list, so
-// paths into one read each member with ?., and give undefined rather than
-// throwing.
+// computed value may be null, such as an item not found in a list, as may
+// the items of a computed list, such as those map gives for items without
+// the field, so paths into them read each member with ?., and give null,
+// as expressions do, rather than throwing.
 func (b *panelBuilder) readPath(path string) string {
-	if !b.isComputed(path) || !dataPath.MatchString(path) {
+	nullable := b.isComputed(path) || b.itemPath(path) && b.inComputedLoop()
+	if !nullable || !dataPath.MatchString(path) || !strings.Contains(path, ".") {
 		return alpinePath(path)
 	}
 	var out strings.Builder
+	out.WriteByte('(')
 	for i, key := range strings.Split(path, ".") {
 		switch {
 		case i == 0:
 			out.WriteString(key)
 		case identifier.MatchString(key):
 			out.WriteString("?." + key)
-		case strings.Trim(key, "0123456789") == "":
+		case arrayIndex.MatchString(key):
 			out.WriteString("?.[" + key + "]")
 		default:
 			out.WriteString("?.['" + key + "']")
 		}
 	}
+	out.WriteString(" ?? null)")
 	return out.String()
 }
 

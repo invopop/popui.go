@@ -1916,6 +1916,7 @@
                 "public",
                 "return",
                 "static",
+                "String",
                 "super",
                 "switch",
                 "this",
