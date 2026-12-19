@@ -138,7 +138,7 @@ func (b *panelBuilder) livePath(path string) (string, bool, error) {
 		return "", false, errors.New("panel data must be set")
 	}
 	if !b.opts.Trusted {
-		if _, err := lookup(b.data, path); err != nil {
+		if _, err := b.lookup(path); err != nil {
 			return "", false, err
 		}
 	}
@@ -151,7 +151,7 @@ func (b *panelBuilder) each(n *Node) (templ.Component, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%s each: %w", n.Component, err)
 	}
-	if v, err := lookup(b.data, n.Each); err == nil && v != nil {
+	if v, err := b.lookup(n.Each); err == nil && v != nil {
 		if _, ok := v.([]any); !ok {
 			return nil, fmt.Errorf("%s each: %q is not a list", n.Component, n.Each)
 		}

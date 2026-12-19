@@ -1,0 +1,151 @@
+package jsonui
+
+import (
+	"html"
+	"strings"
+	"testing"
+)
+
+// agentPanel is a workflow step's panel, whose summary names the agent
+// chosen rather than its ID.
+const agentPanel = `{
+	"data": {"config": {"agent": "a2"}, "agents": [{"id": "a1", "label": "Sales"}, {"id": "a2", "label": "Purchases"}]},
+	"computed": {
+		"agent": "find(agents, 'id', config.agent)",
+		"agent_label": "agent.label ?? config.agent",
+		"chosen": "config.agent != ''"
+	},
+	"handlers": {
+		"update": {"action": "step.update", "summary": "{{ find(agents, 'id', config.agent).label }}", "id": "{{config.agent}}"}
+	},
+	"components": [
+		{"is": "select", "model": "config.agent", "on": {"change": "update"}, "children": [
+			{"is": "option", "each": "agents", "bind": {"value": "item.id", "label": "item.label"}}
+		]},
+		{"is": "text", "show": "chosen", "bind": "agent_label"},
+		{"is": "text", "bind": "agent.label"}
+	]
+}`
+
+func renderPanel(t *testing.T, opts Options, doc string) string {
+	t.Helper()
+	out, err := render(t, opts, doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return html.UnescapeString(out)
+}
+
+func TestActionTemplates(t *testing.T) {
+	out := renderPanel(t, Options{Actions: []string{"step.update"}}, agentPanel)
+	assertContains(t, out,
+		// Expressions are rendered as trees for jsonui.js...
+		`"summary":{"$template":[["get",["call","find",["var","agents"],["v","id"],["get",["var","config"],["v","agent"]]],["v","label"]]]}`,
+		// ...and plain paths as they always were.
+		`"id":"{{config.agent}}"`,
+	)
+}
+
+func TestComputed(t *testing.T) {
+	out := renderPanel(t, Options{Actions: []string{"step.update"}}, agentPanel)
+	assertContains(t, out,
+		`x-jsonui-computed="{"agent":["call","find"`,
+		`"agent_label":["??",["get",["var","agent"],["v","label"]]`,
+		// Values are worked out in Go for the first render...
+		`<span x-text="agent_label">Purchases</span>`,
+		`<span x-text="agent.label">Purchases</span>`,
+		`<template x-if="chosen">`,
+	)
+	// ...and stay out of the data.
+	if strings.Contains(out, `"agent_label":"`) {
+		t.Errorf("computed value in the data:\n%s", out)
+	}
+}
+
+func TestComputedNotYetLoaded(t *testing.T) {
+	// The list is loaded later, so a member of the item found in it can't
+	// be resolved yet, and is rendered empty.
+	out := renderPanel(t, Options{}, `{
+		"data": {"config": {"agent": "a2"}, "agents": []},
+		"computed": {"agent": "find(agents, 'id', config.agent)"},
+		"components": [{"is": "text", "bind": "agent.label"}]
+	}`)
+	assertContains(t, out, `<span x-text="agent.label"></span>`)
+}
+
+func TestExpressionErrors(t *testing.T) {
+	for name, tc := range map[string]struct{ doc, err string }{
+		"unknown name": {
+			`{"data": {"a": 1}, "handlers": {"h": {"action": "alert", "message": "{{ b + 1 }}"}}, "components": []}`,
+			`handler "h": action "alert": message: "b + 1": data has no "b"`,
+		},
+		"syntax": {
+			`{"data": {"a": 1}, "components": [{"is": "button", "on": {"click": {"action": "alert", "message": "{{ a + }}"}}}]}`,
+			`button on: click: action "alert": message: unexpected "}" at offset 7`,
+		},
+		"unknown function": {
+			`{"data": {"a": 1}, "computed": {"b": "eval(a)"}, "components": []}`,
+			`computed b: unknown function "eval" at offset 0`,
+		},
+		"prototype": {
+			`{"data": {"a": {}}, "computed": {"b": "a.constructor"}, "components": []}`,
+			`computed b: "constructor" can't be read at offset 2`,
+		},
+		"computed name unknown": {
+			`{"data": {"a": 1}, "computed": {"b": "c"}, "components": []}`,
+			`computed b: "c": data has no "c"`,
+		},
+		"computed without data": {
+			`{"computed": {"b": "1"}, "components": []}`,
+			`computed: panel data must be set`,
+		},
+		"computed name taken": {
+			`{"data": {"a": 1}, "computed": {"a": "1"}, "components": []}`,
+			`computed a: the data already has "a"`,
+		},
+		"computed name": {
+			`{"data": {"a": 1}, "computed": {"b.c": "1"}, "components": []}`,
+			`computed: "b.c" must be a plain identifier`,
+		},
+		"computed item": {
+			`{"data": {"a": 1}, "computed": {"item": "1"}, "components": []}`,
+			`computed: "item" is the name of an "each" item`,
+		},
+		"cycle": {
+			`{"data": {"a": 1}, "computed": {"b": "c + 1", "c": "b"}, "components": []}`,
+			`computed: b → c → b read each other`,
+		},
+		"computed model": {
+			`{"data": {"a": 1}, "computed": {"b": "a"}, "components": [{"is": "input", "model": "b"}]}`,
+			`input model: "b" is computed, so it can't be changed`,
+		},
+		"computed set": {
+			`{"data": {"a": 1}, "computed": {"b": "a"}, "init": {"action": "set", "path": "b", "value": 2}, "components": []}`,
+			`init: action "set": path "b" is computed, so it can't be changed`,
+		},
+		"computed into": {
+			`{"data": {"a": 1}, "computed": {"b": "a"}, "init": {"action": "alert", "message": "x", "into": "b.c"}, "components": []}`,
+			`init: action "alert": into "b.c" is computed, so it can't be changed`,
+		},
+		"reserved": {
+			`{"data": {"a": 1}, "init": {"action": "alert", "message": "x", "detail": {"$template": ["x"]}}, "components": []}`,
+			`init: action "alert": detail: "$template" is reserved for templates`,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := render(t, Options{}, tc.doc)
+			if err == nil || err.Error() != tc.err {
+				t.Errorf("error %v, want %q", err, tc.err)
+			}
+		})
+	}
+}
+
+func TestTrustedExpressionNames(t *testing.T) {
+	// Trusted panels may read names the data doesn't have yet, as they may
+	// use Alpine expressions anyway.
+	_, err := render(t, Options{Trusted: true}, `{"data": {"a": 1}, "computed": {"b": "c ?? a"}, "components": []}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+}

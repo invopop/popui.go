@@ -5,6 +5,7 @@ import (
 	"github.com/invopop/popui.go/internal/docs/modules"
 	"github.com/invopop/popui.go/internal/docs/playground"
 	"github.com/invopop/popui.go/jsonui"
+	"github.com/invopop/popui.go/jsonui/expr"
 	"github.com/invopop/popui.go/jsonui/schema"
 	"github.com/invopop/popui.go/props"
 	"strings"
@@ -43,6 +44,7 @@ templ jsonUI() {
 					{Name: "data", Type: "object", Description: "The panel's state. It becomes the Alpine.js `x-data` of the panel, is where `bind` and `model` read from, and is what actions change."},
 					{Name: "handlers", Type: "object", Description: "Named actions, or lists of actions, that `on` can refer to by name, so a handler used in several places is defined once."},
 					{Name: "init", Type: "handler", Description: "Runs once when the panel starts, like an `on` handler: an action, a handler name or a list of them, e.g. `\"update\"` so the host receives the initial data."},
+					{Name: "computed", Type: "object", Description: "Names mapped to expressions that work out values from the data, e.g. `{\"agent_label\": \"find(agents, 'id', config.agent).label\"}`. They're read like data paths and follow the data as it changes; see Expressions."},
 					{Name: "$schema", Type: "string", Description: "The JSON Schema of the format, for editors. Ignored when rendering."},
 				},
 			})
@@ -103,7 +105,7 @@ templ jsonUI() {
 		}
 		@modules.Section("Actions", "json-ui-actions") {
 			@popui.Description() {
-				Actions are implemented in jsonui.js, which must be on the page with PopUI's assets and Alpine.js. String params can include data with placeholders such as { `"Hello {{customer.name}}"` }, filled in when the action runs.
+				Actions are implemented in jsonui.js, which must be on the page with PopUI's assets and Alpine.js. String params can include data with placeholders such as { `"Hello {{customer.name}}"` }, filled in when the action runs. Placeholders can also hold expressions, such as { `"{{count(lines)}} lines"` }.
 			}
 			@modules.APITable(modules.APITableProps{
 				Title: "Built-in actions",
@@ -127,6 +129,46 @@ templ jsonUI() {
 			}
 			@modules.CodeBlock(modules.CodeBlockProps{Code: jsonuiActionsExample, Language: "markup"})
 		}
+		@modules.Section("Expressions", "json-ui-expressions") {
+			@popui.Description() {
+				Expressions work out values from the panel data: the label of the item chosen from a list, a total, whether a section applies. They appear in placeholders of action params, such as { `"{{ find(agents, 'id', config.agent).label }}"` }, and in the panel's "computed" values, which bind, show, each and placeholders read like data paths and which follow the data as it's edited.
+			}
+			@popui.Description() {
+				Expressions are a small language rather than script: they read the data and return a value, and can't change the data, call the page or loop. Changes still only happen through the actions a host allows, so expressions are safe in strict panels. They're parsed and checked when the panel is rendered, so a mistake fails rendering with an error, and jsonui.js evaluates them from a tree without parsing or running any panel source.
+			}
+		}
+		@modules.Example(modules.ExampleProps{
+			Title:       "Computed values",
+			Description: "\"computed\" works out the plan chosen, the total and a summary from the data, and \"show\" reads a computed condition. Change the plan or the seats.",
+			Code:        jsonuiExpressionsExample,
+			Language:    "json",
+		}) {
+			@jsonuiRender(jsonuiExpressionsExample)
+		}
+		<div class="flex flex-col gap-4">
+			@popui.Description() {
+				A placeholder looks up the label of the item chosen from a list the host loads, so a workflow step's summary names it rather than showing its ID:
+			}
+			@modules.CodeBlock(modules.CodeBlockProps{Code: jsonuiSummaryExample, Language: "json"})
+			@modules.APITable(modules.APITableProps{
+				Title: "Syntax",
+				Items: []modules.APITableItem{
+					{Name: "literals", Type: "12  0.5  'es'  \"es\"  true  false  null", Description: "Strings take single or double quotes, so single quotes avoid escaping inside JSON."},
+					{Name: "data", Type: "config.agent  lines.0.total  labels[config.agent]", Description: "Names are read from the data and computed values. Members follow a dot, digits included, or brackets with any expression. A list's `length` is a member. Reading something that isn't there gives null."},
+					{Name: "operators", Type: "?:  ??  ||  &&  ==  !=  <  <=  >  >=  +  -  *  /  %  !", Description: "From loosest to tightest. `a ?? b` is `a` unless it's null; `c ? a : b` picks by a condition."},
+					{Name: "functions", Type: "find(agents, 'id', config.agent)", Description: "Calls to the functions below. Nothing else can be called."},
+				},
+			})
+			@modules.APITable(modules.APITableProps{Title: "Functions", Items: jsonuiFunctionItems()})
+			<ul class="list-disc pl-5 flex flex-col gap-1 text-foreground-default-secondary">
+				<li>Values are those of JSON. An operation on values of the wrong type gives null rather than an error, so { `"chosen.price ?? 0"` } guards against a missing item.</li>
+				<li>== compares null, booleans, numbers and strings without converting them, so { `1 == '1'` } is false; lists and objects are never equal. A select's model is a string, so compare it with string ids or use { `string(item.id)` }.</li>
+				<li>+ adds numbers and joins text when either side is a string, with null as nothing. ! && || and conditions treat null, false, 0 and "" as false, as JavaScript does; && and || give true or false.</li>
+				<li>A placeholder shows null as nothing, and lists and objects as JSON. Placeholders that are only data paths work as they always have.</li>
+				<li>Computed values can read each other but not in a cycle, can't be written by "model", "set", "into" or "busy", and aren't part of the data actions send, such as a snapshot or "dispatch". Their first values are worked out when the panel is rendered.</li>
+				<li>In strict mode every name an expression reads must be in the data or the computed values. Members aren't checked, as the data may be filled in later, such as a list the host loads.</li>
+			</ul>
+		</div>
 		@modules.Section("Strict mode", "json-ui-strict") {
 			@popui.Description() {
 				Panels are untrusted by default, so a panel can't run script on the host page beyond the actions the host allows. Rendering fails with an error when a panel has:
@@ -137,6 +179,7 @@ templ jsonUI() {
 				<li>text binds, "each" lists and "show" conditions that aren't paths in the panel's data</li>
 				<li>data paths through __proto__, prototype or constructor</li>
 				<li>actions the host hasn't allowed, or unknown handlers</li>
+				<li>expressions that don't parse, or that read names the panel's data and computed values don't have</li>
 			</ul>
 			@modules.APITable(modules.APITableProps{
 				Title: "jsonui.Options",
@@ -171,6 +214,16 @@ templ jsonUI() {
 			@modules.CodeBlock(modules.CodeBlockProps{Code: `{ "$schema": "` + schema.ID + `", "components": [] }`, Language: "json"})
 		}
 	}
+}
+
+// jsonuiFunctionItems lists the functions expressions can call, from the
+// expr package, so the table can't fall behind the evaluator.
+func jsonuiFunctionItems() []modules.APITableItem {
+	items := make([]modules.APITableItem, len(expr.Functions))
+	for i, f := range expr.Functions {
+		items[i] = modules.APITableItem{Name: f.Name, Type: f.Signature, Description: f.Doc}
+	}
+	return items
 }
 
 // jsonuiComponentItems lists the components panels can use, from the
