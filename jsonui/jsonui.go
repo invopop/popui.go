@@ -80,7 +80,9 @@ type Panel struct {
 	// They're read like data paths, in "bind", "show", "each" and action
 	// placeholders, and follow the data as it changes, but can't be
 	// changed and aren't part of the data the panel sends. Names must be
-	// plain identifiers not already in the data. Requires data.
+	// plain identifiers not already in the data, and can't start with $ or
+	// be "item", "index", one of Alpine's hooks (init, destroy) or a
+	// JavaScript keyword. Requires data.
 	Computed map[string]string `json:"computed,omitempty"`
 }
 
@@ -301,6 +303,9 @@ func (d *Panel) Component(opts Options) (templ.Component, error) {
 			return nil, err
 		}
 	}
+	if err := b.checkDataKeys(); err != nil {
+		return nil, err
+	}
 	computed, err := b.computed(d.Computed)
 	if err != nil {
 		return nil, err
@@ -373,6 +378,9 @@ type panelBuilder struct {
 	handlers map[string][]map[string]any
 	// loops are the list expressions of the "each" nodes being built.
 	loops []string
+	// computedLoops says, for each of loops, whether its items come from a
+	// computed value, so they can't be changed through "item".
+	computedLoops []bool
 	// conds are the "show" conditions of the nodes being built inside the
 	// current select.
 	conds []string
@@ -564,7 +572,7 @@ func (b *panelBuilder) text(n *Node) (templ.Component, error) {
 			text = display(v)
 		}
 	}
-	return boundText(text, alpinePath(expr)), nil
+	return boundText(text, b.readPath(expr)), nil
 }
 
 // props returns the node's props with any bind, model and on values from
@@ -728,6 +736,9 @@ func (b *panelBuilder) model(typ string, props map[string]json.RawMessage, attrs
 	if !ok {
 		return fmt.Errorf("%s: model is only supported on form controls", typ)
 	}
+	if err := b.writable(path); err != nil {
+		return fmt.Errorf("%s model: %w", typ, err)
+	}
 	if expr, inLoop, err := b.livePath(path); err == nil && inLoop {
 		// The item's value is only known once Alpine renders it.
 		attrs["x-model"] = expr
@@ -738,9 +749,6 @@ func (b *panelBuilder) model(typ string, props map[string]json.RawMessage, attrs
 	}
 	if !safePath(path) {
 		return fmt.Errorf("%s model: %q is not a data path", typ, path)
-	}
-	if err := b.writable(path); err != nil {
-		return fmt.Errorf("%s model: %w", typ, err)
 	}
 	v, err := lookup(b.data, path)
 	if err != nil {

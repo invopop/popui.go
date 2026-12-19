@@ -112,3 +112,29 @@ test("actions define computed values before the directive runs", async () => {
   await magic.actions(root)([{ action: "save", value: "{{twice}}" }]);
   assert.equal(got, "4");
 });
+
+test("computed values that read each other are worked out once a read", () => {
+  const { directives } = load();
+  let reads = 0;
+  const data = {};
+  Object.defineProperty(data, "n", { get: () => { reads++; return 1; }, enumerable: true });
+  // c0 = n, and each further value adds the one before it to itself, so
+  // without memoising c30 would read n over a billion times.
+  const computed = { c0: ["var", "n"] };
+  for (let i = 1; i <= 30; i++) computed[`c${i}`] = ["+", ["var", `c${i - 1}`], ["var", `c${i - 1}`]];
+  const root = { data, getAttribute: (name) => name === "x-jsonui-computed" ? JSON.stringify(computed) : null, closest() { return this; } };
+  directives["jsonui-computed"](root);
+  assert.equal(data.c30, 2 ** 30);
+  assert.equal(reads, 1);
+  // Nothing is kept between reads, so changes are seen.
+  assert.equal(data.c1, 2);
+  assert.equal(reads, 2);
+});
+
+test("reads ask whether a member is there, so reactive proxies track it", () => {
+  const { window } = load();
+  const asked = [];
+  const config = new Proxy({}, { has(target, key) { asked.push(key); return Reflect.has(target, key); } });
+  assert.equal(window.popui.expr.evaluate(["??", ["get", ["var", "config"], ["v", "name"]], ["v", "missing"]], { config }), "missing");
+  assert.deepEqual(asked, ["name"]);
+});

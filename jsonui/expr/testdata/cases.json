@@ -10,7 +10,9 @@
 		"name": "  Acme  ",
 		"empty": [],
 		"nothing": null,
-		"yes": true
+		"yes": true,
+		"obj": { "z": "<&>", "a": [1, "\u2028\n\u0001"] },
+		"spaced": "\ufeff 12 \u0085"
 	},
 	"cases": [
 		{ "src": "config.agent", "want": "a2" },
@@ -80,7 +82,19 @@
 		{ "src": "join(labels)", "want": null },
 		{ "src": "\"it's\" + ' \\'quoted\\''", "want": "it's 'quoted'" },
 		{ "src": "agents.0.address", "want": { "country": "ES" } },
-		{ "src": "'' + agents.0.tags", "want": "[\"es\"]" }
+		{ "src": "'' + agents.0.tags", "want": "[\"es\"]" },
+		{ "src": "1e308 * 10", "want": null },
+		{ "src": "1e308 + 1e308", "want": null },
+		{ "src": "-1e308 - 1e308", "want": null },
+		{ "src": "string(1e308 * 10) ?? 'x'", "want": "" },
+		{ "src": "1e308 * 10 ?? 'too big'", "want": "too big" },
+		{ "src": "upper('straße')", "want": "STRASSE" },
+		{ "src": "lower('İ')", "want": "i̇" },
+		{ "src": "lower('ΟΔΟΣ')", "want": "οδος" },
+		{ "src": "trim(spaced)", "want": "12 " },
+		{ "src": "number(trim('　 7  '))", "want": 7 },
+		{ "src": "string(obj)", "want": "{\"a\":[1,\" \\n\\u0001\"],\"z\":\"<&>\"}" },
+		{ "src": "'' + map(agents, 'address')", "want": "[{\"country\":\"ES\"},{\"country\":\"PT\"}]" }
 	],
 	"templates": [
 		{ "src": "Runs {{find(agents, 'id', config.agent).label}}", "want": "Runs Purchases" },

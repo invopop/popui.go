@@ -42,7 +42,9 @@
   // Paths only follow the data's own properties: through inherited ones
   // such as "toString" or "__proto__" they would reach objects shared with
   // the host page, like Object.prototype.
-  const own = (v, k) => v != null && typeof v === "object" && Object.hasOwn(v, k);
+  // "in" comes first so Alpine's reactive proxies track a member that isn't
+  // there yet, and anything reading it runs again once it's added.
+  const own = (v, k) => v != null && typeof v === "object" && k in v && Object.hasOwn(v, k);
 
   const get = (obj, path) => path.split(".").reduce((v, k) => (own(v, k) ? v[k] : undefined), obj);
 
@@ -79,7 +81,17 @@
   // Operations on values of the wrong type give null rather than failing.
   const isNum = (v) => typeof v === "number";
   const isStr = (v) => typeof v === "string";
-  const display = (v) => (v == null ? "" : typeof v === "object" ? JSON.stringify(v) : String(v));
+  // Lists and objects are written as JSON with their members sorted, as Go
+  // writes them, so they show the same before and after Alpine starts.
+  const canonical = (v) => {
+    if (v == null) return "null";
+    if (Array.isArray(v)) return "[" + v.map(canonical).join(",") + "]";
+    if (typeof v === "object") return "{" + Object.keys(v).sort().map((k) => JSON.stringify(k) + ":" + canonical(v[k])).join(",") + "}";
+    return JSON.stringify(v);
+  };
+  const display = (v) => (v == null ? "" : typeof v === "object" ? canonical(v) : String(v));
+  // Results JSON can't hold, such as 1e308 * 10, are null.
+  const finite = (n) => (Number.isFinite(n) ? n : null);
   const truthy = (v) => Boolean(v);
   const index = /^(0|[1-9]\d*)$/;
   const member = (obj, key) => {
@@ -115,10 +127,10 @@
     },
   };
   const arithmetic = {
-    "-": (a, b) => a - b,
-    "*": (a, b) => a * b,
-    "/": (a, b) => (b === 0 ? null : a / b),
-    "%": (a, b) => (b === 0 ? null : a % b),
+    "-": (a, b) => finite(a - b),
+    "*": (a, b) => finite(a * b),
+    "/": (a, b) => (b === 0 ? null : finite(a / b)),
+    "%": (a, b) => (b === 0 ? null : finite(a % b)),
   };
   const compare = { "<": (a, b) => a < b, "<=": (a, b) => a <= b, ">": (a, b) => a > b, ">=": (a, b) => a >= b };
   const evaluate = (node, data) => {
@@ -159,7 +171,7 @@
       case "!=":
         return !equal(a, b);
       case "+":
-        if (isNum(a) && isNum(b)) return a + b;
+        if (isNum(a) && isNum(b)) return finite(a + b);
         return isStr(a) || isStr(b) ? display(a) + display(b) : null;
     }
     if (op in compare) return (isNum(a) && isNum(b)) || (isStr(a) && isStr(b)) ? compare[op](a, b) : false;
@@ -177,7 +189,25 @@
   // Computed values are defined on the panel data as getters, which read
   // the data like any other path, follow it as it changes, and stay out of
   // its JSON, so snapshots, "dispatch" and validation never see them.
+  //
+  // While one is read, each value it reads is worked out once and kept
+  // until the read ends, so values that read each other several times,
+  // such as c2 = c1 + c1 and c3 = c2 + c2, take linear time rather than
+  // exponential. Nothing is kept between reads, so they see changes.
   const computedData = new WeakSet();
+  let reading = 0;
+  let memo = null;
+  const computedValue = (tree, data) => {
+    if (memo?.has(tree)) return memo.get(tree);
+    if (reading++ === 0) memo = new Map();
+    try {
+      const v = evaluate(tree, data);
+      memo.set(tree, v);
+      return v;
+    } finally {
+      if (--reading === 0) memo = null;
+    }
+  };
   const defineComputed = (root, data) => {
     if (!root || computedData.has(data)) return;
     const raw = root.getAttribute("x-jsonui-computed");
@@ -185,7 +215,7 @@
     computedData.add(data);
     for (const [name, tree] of Object.entries(JSON.parse(raw))) {
       if (unsafeKeys.has(name)) continue;
-      Object.defineProperty(data, name, { get: () => evaluate(tree, data), enumerable: false, configurable: true });
+      Object.defineProperty(data, name, { get: () => computedValue(tree, data), enumerable: false, configurable: true });
     }
   };
 

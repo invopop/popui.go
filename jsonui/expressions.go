@@ -35,6 +35,12 @@ func (b *panelBuilder) computed(defs map[string]string) (string, error) {
 			return "", fmt.Errorf("computed: %q must be a plain identifier", name)
 		case name == loopItem || name == loopIndex:
 			return "", fmt.Errorf("computed: %q is the name of an \"each\" item", name)
+		case strings.HasPrefix(name, "$"):
+			return "", fmt.Errorf("computed: %q starts with $, which Alpine keeps for its magics", name)
+		case slices.Contains(alpineHooks, name):
+			return "", fmt.Errorf("computed: %q is run by Alpine as script", name)
+		case slices.Contains(reservedNames, name):
+			return "", fmt.Errorf("computed: %q is a JavaScript keyword or global", name)
 		}
 		if _, ok := b.data[name]; ok {
 			return "", fmt.Errorf("computed %s: the data already has %q", name, name)
@@ -96,6 +102,44 @@ func (b *panelBuilder) computed(defs map[string]string) (string, error) {
 	return string(out), nil
 }
 
+// alpineHooks are the members of an x-data object that Alpine runs when
+// the component starts and is removed: a string there is evaluated as
+// JavaScript, so neither the data nor computed values may have them.
+var alpineHooks = []string{"init", "destroy"}
+
+// reservedNames can't name computed values, as Alpine expressions would
+// read them as JavaScript rather than as the value.
+var reservedNames = []string{
+	"arguments", "await", "break", "case", "catch", "class", "const", "continue",
+	"debugger", "default", "delete", "do", "else", "enum", "eval", "export",
+	"extends", "false", "finally", "for", "function", "if", "implements",
+	"import", "in", "Infinity", "instanceof", "interface", "let", "NaN", "new",
+	"null", "package", "private", "protected", "public", "return", "static",
+	"super", "switch", "this", "throw", "true", "try", "typeof", "undefined",
+	"var", "void", "while", "with", "yield",
+}
+
+// ReservedNames lists the names computed values can't have, besides those
+// starting with $ and the "each" item's: Alpine's hooks, and JavaScript's
+// keywords and globals.
+func ReservedNames() []string {
+	return append(slices.Clone(alpineHooks), reservedNames...)
+}
+
+// checkDataKeys rejects, in strict mode, data with members Alpine would run
+// as script when the panel starts or is removed.
+func (b *panelBuilder) checkDataKeys() error {
+	if b.opts.Trusted || b.data == nil {
+		return nil
+	}
+	for _, k := range alpineHooks {
+		if _, ok := b.data[k]; ok {
+			return fmt.Errorf("panel data: %q is run by Alpine as script, so it can't be a member of the data", k)
+		}
+	}
+	return nil
+}
+
 // checkNames checks, in strict mode, that an expression only reads names
 // the panel has, in its data or computed values, so a typo is found when
 // the panel is built rather than showing nothing. Members aren't checked,
@@ -135,12 +179,52 @@ func (b *panelBuilder) lookup(path string) (any, error) {
 }
 
 // writable checks that a path the panel writes to isn't a computed value,
-// which can only be read.
+// which can only be read, nor an item of a computed list, whose items may
+// be those of another list in the data.
 func (b *panelBuilder) writable(path string) error {
 	if b.isComputed(path) {
 		return fmt.Errorf("%q is computed, so it can't be changed", path)
 	}
+	if b.itemPath(path) && b.inComputedLoop() {
+		return fmt.Errorf("%q is in an item of a computed list, so it can't be changed", path)
+	}
 	return nil
+}
+
+// itemPath reports whether a path is relative to the current "each" item.
+func (b *panelBuilder) itemPath(path string) bool {
+	root, _, _ := strings.Cut(path, ".")
+	return len(b.loops) > 0 && (root == loopItem || root == loopIndex)
+}
+
+// inComputedLoop reports whether the current "each" item comes from a
+// computed value.
+func (b *panelBuilder) inComputedLoop() bool {
+	return len(b.computedLoops) > 0 && b.computedLoops[len(b.computedLoops)-1]
+}
+
+// readPath writes a data path as the Alpine expression that reads it. A
+// computed value may be null, such as an item not found in a list, so
+// paths into one read each member with ?., and give undefined rather than
+// throwing.
+func (b *panelBuilder) readPath(path string) string {
+	if !b.isComputed(path) || !dataPath.MatchString(path) {
+		return alpinePath(path)
+	}
+	var out strings.Builder
+	for i, key := range strings.Split(path, ".") {
+		switch {
+		case i == 0:
+			out.WriteString(key)
+		case identifier.MatchString(key):
+			out.WriteString("?." + key)
+		case strings.Trim(key, "0123456789") == "":
+			out.WriteString("?.[" + key + "]")
+		default:
+			out.WriteString("?.['" + key + "']")
+		}
+	}
+	return out.String()
 }
 
 // actionWrites checks that the data paths an action writes to, into and

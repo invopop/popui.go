@@ -55,6 +55,9 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf16"
+
+	"golang.org/x/text/cases"
+	"golang.org/x/text/language"
 )
 
 // Limits keep expressions small enough to read and cheap to check.
@@ -92,9 +95,9 @@ var Functions = []Function{
 	{Name: "count", Min: 1, Max: 1, Signature: "count(value)", Doc: "The number of items in a list, members in an object or characters in a string.", call: fnCount},
 	{Name: "join", Min: 1, Max: 2, Signature: "join(list, separator?)", Doc: "The items of the list as text, separated by \", \" or the separator.", call: fnJoin},
 	{Name: "contains", Min: 2, Max: 2, Signature: "contains(list or string, value)", Doc: "Whether the list has an item equal to the value, or the string contains the value.", call: fnContains},
-	{Name: "lower", Min: 1, Max: 1, Signature: "lower(string)", Doc: "The string in lower case.", call: strFn(strings.ToLower)},
-	{Name: "upper", Min: 1, Max: 1, Signature: "upper(string)", Doc: "The string in upper case.", call: strFn(strings.ToUpper)},
-	{Name: "trim", Min: 1, Max: 1, Signature: "trim(string)", Doc: "The string without leading and trailing white space.", call: strFn(strings.TrimSpace)},
+	{Name: "lower", Min: 1, Max: 1, Signature: "lower(string)", Doc: "The string in lower case.", call: strFn(lower)},
+	{Name: "upper", Min: 1, Max: 1, Signature: "upper(string)", Doc: "The string in upper case.", call: strFn(upper)},
+	{Name: "trim", Min: 1, Max: 1, Signature: "trim(string)", Doc: "The string without leading and trailing white space.", call: strFn(trim)},
 	{Name: "string", Min: 1, Max: 1, Signature: "string(value)", Doc: "The value as text, as a placeholder shows it.", call: func(a []any) any { return Display(a[0]) }},
 	{Name: "number", Min: 1, Max: 1, Signature: "number(value)", Doc: "A number, or a string holding one such as '12.5', as a number; otherwise null.", call: fnNumber},
 }
@@ -625,7 +628,7 @@ func evalBinary(op string, a, b any) any {
 		x, xok := a.(float64)
 		y, yok := b.(float64)
 		if xok && yok {
-			return x + y
+			return finite(x + y)
 		}
 		_, xs := a.(string)
 		_, ys := b.(string)
@@ -641,21 +644,30 @@ func evalBinary(op string, a, b any) any {
 	}
 	switch op {
 	case "-":
-		return x - y
+		return finite(x - y)
 	case "*":
-		return x * y
+		return finite(x * y)
 	case "/":
 		if y == 0 {
 			return nil
 		}
-		return x / y
+		return finite(x / y)
 	case "%":
 		if y == 0 {
 			return nil
 		}
-		return math.Mod(x, y)
+		return finite(math.Mod(x, y))
 	}
 	panic("expr: unknown operator " + op)
+}
+
+// finite gives null for results JSON can't hold, such as 1e308 * 10, so
+// every number an expression gives can be shown and encoded.
+func finite(f float64) any {
+	if math.IsInf(f, 0) || math.IsNaN(f) {
+		return nil
+	}
+	return f
 }
 
 // normal converts the numbers encoding/json may decode to float64, at the
@@ -796,12 +808,85 @@ func Display(v any) string {
 	case float64:
 		return formatNumber(v)
 	default:
-		out, err := json.Marshal(v)
-		if err != nil {
-			return ""
-		}
-		return string(out)
+		var b strings.Builder
+		writeJSON(&b, v)
+		return b.String()
 	}
+}
+
+// writeJSON writes a value as JSON the way jsonui.js does, so lists and
+// objects show the same before and after Alpine starts: members sorted by
+// their names' UTF-16 code units, as JavaScript sorts, and strings escaped
+// as JSON.stringify escapes them. Go's encoding/json would also escape <,
+// > and &, and U+2028 and U+2029.
+func writeJSON(b *strings.Builder, v any) {
+	switch v := normal(v).(type) {
+	case bool:
+		b.WriteString(strconv.FormatBool(v))
+	case float64:
+		b.WriteString(formatNumber(v))
+	case string:
+		quote(b, v)
+	case []any:
+		b.WriteByte('[')
+		for i, item := range v {
+			if i > 0 {
+				b.WriteByte(',')
+			}
+			writeJSON(b, item)
+		}
+		b.WriteByte(']')
+	case map[string]any:
+		keys := make([]string, 0, len(v))
+		for k := range v {
+			keys = append(keys, k)
+		}
+		slices.SortFunc(keys, func(x, y string) int {
+			return slices.Compare(utf16.Encode([]rune(x)), utf16.Encode([]rune(y)))
+		})
+		b.WriteByte('{')
+		for i, k := range keys {
+			if i > 0 {
+				b.WriteByte(',')
+			}
+			quote(b, k)
+			b.WriteByte(':')
+			writeJSON(b, v[k])
+		}
+		b.WriteByte('}')
+	default:
+		b.WriteString("null")
+	}
+}
+
+// quote writes a JSON string as JSON.stringify does.
+func quote(b *strings.Builder, s string) {
+	b.WriteByte('"')
+	for _, r := range s {
+		switch r {
+		case '"':
+			b.WriteString(`\"`)
+		case '\\':
+			b.WriteString(`\\`)
+		case '\b':
+			b.WriteString(`\b`)
+		case '\f':
+			b.WriteString(`\f`)
+		case '\n':
+			b.WriteString(`\n`)
+		case '\r':
+			b.WriteString(`\r`)
+		case '\t':
+			b.WriteString(`\t`)
+		default:
+			if r < 0x20 {
+				fmt.Fprintf(b, `\u%04x`, r)
+			} else {
+				b.WriteRune(r)
+			}
+		}
+	}
+	b.WriteByte('"')
 }
 
 // formatNumber writes a number as JavaScript's String does.
@@ -920,6 +1005,23 @@ func fnContains(a []any) any {
 	return nil
 }
 
+// Strings are converted as JavaScript converts them, so values don't
+// change when Alpine starts: lower and upper use Unicode's full case
+// mappings, such as ß to SS, and trim removes JavaScript's white space.
+func lower(s string) string { return cases.Lower(language.Und).String(s) }
+func upper(s string) string { return cases.Upper(language.Und).String(s) }
+func trim(s string) string  { return strings.TrimFunc(s, jsSpace) }
+
+// jsSpace reports whether JavaScript's trim removes a character: its
+// WhiteSpace and LineTerminator characters.
+func jsSpace(r rune) bool {
+	switch r {
+	case '\t', '\n', '\v', '\f', '\r', ' ', 0xa0, 0x1680, 0x2028, 0x2029, 0x202f, 0x205f, 0x3000, 0xfeff:
+		return true
+	}
+	return r >= 0x2000 && r <= 0x200a
+}
+
 func strFn(fn func(string) string) func([]any) any {
 	return func(a []any) any {
 		s, ok := a[0].(string)
@@ -937,7 +1039,7 @@ func fnNumber(a []any) any {
 	case float64:
 		return v
 	case string:
-		s := strings.TrimSpace(v)
+		s := trim(v)
 		if !numberText.MatchString(s) {
 			return nil
 		}

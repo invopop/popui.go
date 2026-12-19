@@ -142,7 +142,7 @@ func (b *panelBuilder) livePath(path string) (string, bool, error) {
 			return "", false, err
 		}
 	}
-	return alpinePath(path), false, nil
+	return b.readPath(path), false, nil
 }
 
 // each renders the node once for every item of the list at its "each" path.
@@ -156,11 +156,17 @@ func (b *panelBuilder) each(n *Node) (templ.Component, error) {
 			return nil, fmt.Errorf("%s each: %q is not a list", n.Component, n.Each)
 		}
 	}
+	computed := b.isComputed(n.Each) || b.itemPath(n.Each) && b.inComputedLoop()
+	if b.isComputed(n.Each) {
+		list = "(" + list + " ?? [])" // a computed list may be null
+	}
 	item := *n
 	item.Each = ""
 	b.loops = append(b.loops, list)
+	b.computedLoops = append(b.computedLoops, computed)
 	c, err := b.element(&item)
 	b.loops = b.loops[:len(b.loops)-1]
+	b.computedLoops = b.computedLoops[:len(b.computedLoops)-1]
 	if err != nil {
 		return nil, err
 	}

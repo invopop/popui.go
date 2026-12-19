@@ -53,7 +53,8 @@ func TestComputed(t *testing.T) {
 		`"agent_label":["??",["get",["var","agent"],["v","label"]]`,
 		// Values are worked out in Go for the first render...
 		`<span x-text="agent_label">Purchases</span>`,
-		`<span x-text="agent.label">Purchases</span>`,
+		// Paths into computed values, which may be null, read with ?.
+		`<span x-text="agent?.label">Purchases</span>`,
 		`<template x-if="chosen">`,
 	)
 	// ...and stay out of the data.
@@ -70,7 +71,7 @@ func TestComputedNotYetLoaded(t *testing.T) {
 		"computed": {"agent": "find(agents, 'id', config.agent)"},
 		"components": [{"is": "text", "bind": "agent.label"}]
 	}`)
-	assertContains(t, out, `<span x-text="agent.label"></span>`)
+	assertContains(t, out, `<span x-text="agent?.label"></span>`)
 }
 
 func TestExpressionErrors(t *testing.T) {
@@ -127,6 +128,34 @@ func TestExpressionErrors(t *testing.T) {
 			`{"data": {"a": 1}, "computed": {"b": "a"}, "init": {"action": "alert", "message": "x", "into": "b.c"}, "components": []}`,
 			`init: action "alert": into "b.c" is computed, so it can't be changed`,
 		},
+		"computed destroy": {
+			`{"data": {"a": "alert(1)"}, "computed": {"destroy": "a"}, "components": []}`,
+			`computed: "destroy" is run by Alpine as script`,
+		},
+		"computed magic": {
+			`{"data": {"a": 1}, "computed": {"$errors": "a"}, "components": []}`,
+			`computed: "$errors" starts with $, which Alpine keeps for its magics`,
+		},
+		"computed keyword": {
+			`{"data": {"a": 1}, "computed": {"class": "a"}, "components": []}`,
+			`computed: "class" is a JavaScript keyword or global`,
+		},
+		"data init": {
+			`{"data": {"init": "alert(1)"}, "components": []}`,
+			`panel data: "init" is run by Alpine as script, so it can't be a member of the data`,
+		},
+		"computed list item model": {
+			`{"data": {"rows": [{"name": "a", "on": true}]}, "computed": {"active": "filter(rows, 'on', true)"},
+				"components": [{"is": "ul", "children": [{"is": "li", "each": "active", "children": [{"is": "input", "model": "item.name"}]}]}]}`,
+			`input model: "item.name" is in an item of a computed list, so it can't be changed`,
+		},
+		"nested computed list item model": {
+			`{"data": {"rows": [{"tags": [{"name": "a"}]}]}, "computed": {"all": "rows"},
+				"components": [{"is": "ul", "children": [{"is": "li", "each": "all", "children": [
+					{"is": "ul", "children": [{"is": "li", "each": "item.tags", "children": [{"is": "input", "model": "item.name"}]}]}
+				]}]}]}`,
+			`input model: "item.name" is in an item of a computed list, so it can't be changed`,
+		},
 		"reserved": {
 			`{"data": {"a": 1}, "init": {"action": "alert", "message": "x", "detail": {"$template": ["x"]}}, "components": []}`,
 			`init: action "alert": detail: "$template" is reserved for templates`,
@@ -138,6 +167,30 @@ func TestExpressionErrors(t *testing.T) {
 				t.Errorf("error %v, want %q", err, tc.err)
 			}
 		})
+	}
+}
+
+func TestComputedLists(t *testing.T) {
+	out := renderPanel(t, Options{}, `{
+		"data": {"rows": [{"name": "a", "on": true}]},
+		"computed": {"active": "filter(rows, 'on', true)"},
+		"components": [
+			{"is": "ul", "children": [{"is": "li", "each": "active", "children": [{"is": "text", "bind": "item.name"}]}]},
+			{"is": "ul", "children": [{"is": "li", "each": "rows", "children": [{"is": "input", "model": "item.name"}]}]}
+		]
+	}`)
+	assertContains(t, out,
+		// A computed list may be null.
+		`<template x-for="(item, index) in (active ?? [])">`,
+		// Items of lists in the data can still be edited.
+		`x-model="item.name"`,
+	)
+}
+
+func TestTrustedDataHooks(t *testing.T) {
+	// Trusted panels may run script anyway.
+	if _, err := render(t, Options{Trusted: true}, `{"data": {"init": "load()"}, "components": []}`); err != nil {
+		t.Fatal(err)
 	}
 }
 
