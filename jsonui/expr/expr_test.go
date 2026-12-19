@@ -185,6 +185,22 @@ func TestLimits(t *testing.T) {
 	if _, err := expr.Parse(strings.Repeat("a.", 31) + "b"); err != nil {
 		t.Errorf("32 members: %v", err)
 	}
+	// A placeholder may hold MaxLength bytes besides its }}, and the parser
+	// doesn't see any more of a longer one.
+	fits := "'" + strings.Repeat("x", expr.MaxLength-2) + "'"
+	if _, err := expr.ParseTemplate("{{" + fits + "}} and more"); err != nil {
+		t.Errorf("placeholder at the limit: %v", err)
+	}
+	if _, err := expr.ParseTemplate("{{ " + fits + "}}"); err == nil {
+		t.Error("placeholder over the limit parsed")
+	}
+	args := "{{count(" + strings.Repeat("0,", 1000) + "0)}}"
+	if _, err := expr.ParseTemplate(args); err == nil || err.Error() != "placeholder is longer than 1000 characters at offset 2" {
+		t.Errorf("long placeholder: %v", err)
+	}
+	if _, err := expr.ParseTemplate("{{ a + }}" + strings.Repeat("x", 2000)); err == nil || err.Error() != `unexpected "}" at offset 7` {
+		t.Errorf("error before long text: %v", err)
+	}
 }
 
 // stringLimitCases check expr.MaxString, counted in UTF-16 code units as

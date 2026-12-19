@@ -2,6 +2,7 @@ package expr
 
 import (
 	"encoding/json"
+	"fmt"
 	"regexp"
 	"strings"
 )
@@ -40,16 +41,19 @@ func ParseTemplate(s string) (*Template, error) {
 			t.parts = append(t.parts, s[pos:pos+i])
 		}
 		start := pos + i + 2
-		p := &parser{src: s, pos: start}
+		// The parser only sees as much as a placeholder may hold, with its
+		// closing }}, so a long one isn't parsed before it's rejected.
+		end := min(len(s), start+MaxLength+len("}}"))
+		p := &parser{src: s[:end], pos: start}
 		n, err := p.expression(0)
+		if err == nil && !p.accept("}}") {
+			err = p.errorf("expected }} to close the placeholder")
+		}
 		if err != nil {
+			if end < len(s) && !strings.Contains(s[start:end], "}}") {
+				return nil, &Error{Pos: start, Msg: fmt.Sprintf("placeholder is longer than %d characters", MaxLength)}
+			}
 			return nil, err
-		}
-		if !p.accept("}}") {
-			return nil, p.errorf("expected }} to close the placeholder")
-		}
-		if p.pos-start > MaxLength {
-			return nil, &Error{Pos: start, Msg: "placeholder is too long"}
 		}
 		if err := checkDepth(n, start); err != nil {
 			return nil, err
