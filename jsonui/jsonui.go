@@ -870,6 +870,9 @@ func (b *panelBuilder) resolve(raw json.RawMessage, refs bool) ([]map[string]any
 					}
 				}
 			}
+			if err := b.checkActionKeys(item); err != nil {
+				return nil, fmt.Errorf("action %q: %w", name, err)
+			}
 			if err := checkActionPaths(name, item); err != nil {
 				return nil, err
 			}

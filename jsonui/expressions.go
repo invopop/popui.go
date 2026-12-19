@@ -28,6 +28,9 @@ func (b *panelBuilder) computed(defs map[string]string) (string, error) {
 	if b.data == nil {
 		return "", errors.New("computed: panel data must be set")
 	}
+	if len(defs) > MaxComputed {
+		return "", fmt.Errorf("computed: a panel may have at most %d values", MaxComputed)
+	}
 	exprs := make(map[string]*expr.Expr, len(defs))
 	for _, name := range slices.Sorted(maps.Keys(defs)) {
 		switch {
@@ -110,6 +113,11 @@ func (b *panelBuilder) computed(defs map[string]string) (string, error) {
 	return string(out), nil
 }
 
+// MaxComputed is the most computed values a panel may have. With
+// expr.MaxString, it bounds the memory their values take while the panel
+// is rendered.
+const MaxComputed = 64
+
 // alpineHooks are the members of an x-data object that Alpine runs when
 // the component starts and is removed: a string there is evaluated as
 // JavaScript, so neither the data nor computed values may have them.
@@ -151,6 +159,17 @@ func (b *panelBuilder) checkDataKeys() error {
 	}
 	if hasProto(b.data) {
 		return errors.New(`panel data: "__proto__" would set an object's prototype in the browser, so it can't be a member of the data`)
+	}
+	return nil
+}
+
+// checkActionKeys rejects, in strict mode, actions with a "__proto__"
+// member: their params are rendered as a JavaScript object literal too,
+// where it would give the action params, such as into, that Go doesn't
+// see.
+func (b *panelBuilder) checkActionKeys(action map[string]any) error {
+	if !b.opts.Trusted && hasProto(action) {
+		return errors.New(`"__proto__" would set an object's prototype in the browser, so it can't be a member of an action`)
 	}
 	return nil
 }

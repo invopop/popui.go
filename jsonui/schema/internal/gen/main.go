@@ -119,6 +119,7 @@ func render() ([]byte, error) {
 		for _, n := range jsonui.ReservedNames() {
 			reserved = append(reserved, n)
 		}
+		p.MaxProperties = new(uint64(jsonui.MaxComputed))
 		p.PropertyNames = &jsonschema.Schema{Pattern: `^[A-Za-z_][\w$]*$`, Not: &jsonschema.Schema{Enum: reserved}}
 		p.AdditionalProperties = &jsonschema.Schema{Type: typeString, MinLength: new(uint64(1)), Description: "An expression, e.g. find(agents, 'id', config.agent).label"}
 	}

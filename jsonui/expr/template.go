@@ -51,6 +51,9 @@ func ParseTemplate(s string) (*Template, error) {
 		if p.pos-start > MaxLength {
 			return nil, &Error{Pos: start, Msg: "placeholder is too long"}
 		}
+		if err := checkDepth(n, start); err != nil {
+			return nil, err
+		}
 		t.parts = append(t.parts, &Expr{root: n, src: strings.TrimSpace(s[start : p.pos-2])})
 		pos = p.pos
 	}

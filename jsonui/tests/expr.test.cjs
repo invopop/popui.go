@@ -68,19 +68,21 @@ test("strings stop at the limit Go has", () => {
   const { window } = load();
   const { evaluate } = window.popui.expr;
   // As TestStringLimit in jsonui/expr, with the trees Go builds for them.
-  const half = "x".repeat(1 << 19);
-  const data = { half, astral: "😀".repeat(1 << 18), halves: [half, half], sharp: "ß".repeat((1 << 19) + 1) };
+  const max = 1 << 16;
+  const half = "x".repeat(max / 2);
+  const data = { half, astral: "😀".repeat(max / 4), halves: [half, half], sharp: "ß".repeat(max / 2 + 1), long: "x".repeat(max + 1) };
   const v = (name) => ["var", name];
   const cases = [
-    [["+", v("half"), v("half")], 1 << 20],
+    [["+", v("half"), v("half")], max],
     [["+", ["+", v("half"), v("half")], ["v", "y"]], -1],
-    [["+", v("astral"), v("half")], 1 << 20],
+    [["+", v("astral"), v("half")], max],
     [["+", ["+", v("astral"), v("half")], ["v", "y"]], -1],
-    [["call", "join", v("halves"), ["v", ""]], 1 << 20],
+    [["call", "join", v("halves"), ["v", ""]], max],
     [["call", "join", v("halves")], -1],
     [["call", "string", v("halves")], -1],
     [["call", "upper", v("sharp")], -1],
-    [["call", "lower", v("sharp")], (1 << 19) + 1],
+    [["call", "lower", v("sharp")], max / 2 + 1],
+    [["call", "trim", v("long")], max + 1],
   ];
   for (const [tree, want] of cases) {
     const got = evaluate(tree, data);

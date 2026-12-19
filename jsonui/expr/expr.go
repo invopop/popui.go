@@ -71,7 +71,7 @@ const (
 	// null, so values that build on each other can't exhaust memory.
 	// Characters are counted as JavaScript counts them, in UTF-16 code
 	// units, so the browser gives the same results.
-	MaxString = 1 << 20
+	MaxString = 1 << 16
 )
 
 // unsafeKeys are names that reach JavaScript object prototypes, so they
@@ -101,9 +101,9 @@ var Functions = []Function{
 	{Name: "count", Min: 1, Max: 1, Signature: "count(value)", Doc: "The number of items in a list, members in an object or characters in a string.", call: fnCount},
 	{Name: "join", Min: 1, Max: 2, Signature: "join(list, separator?)", Doc: "The items of the list as text, separated by \", \" or the separator.", call: fnJoin},
 	{Name: "contains", Min: 2, Max: 2, Signature: "contains(list or string, value)", Doc: "Whether the list has an item equal to the value, or the string contains the value.", call: fnContains},
-	{Name: "lower", Min: 1, Max: 1, Signature: "lower(string)", Doc: "The string in lower case.", call: strFn(lower)},
-	{Name: "upper", Min: 1, Max: 1, Signature: "upper(string)", Doc: "The string in upper case.", call: strFn(upper)},
-	{Name: "trim", Min: 1, Max: 1, Signature: "trim(string)", Doc: "The string without leading and trailing white space.", call: strFn(trim)},
+	{Name: "lower", Min: 1, Max: 1, Signature: "lower(string)", Doc: "The string in lower case.", call: strFn(func(s string) any { return built(lower(s)) })},
+	{Name: "upper", Min: 1, Max: 1, Signature: "upper(string)", Doc: "The string in upper case.", call: strFn(func(s string) any { return built(upper(s)) })},
+	{Name: "trim", Min: 1, Max: 1, Signature: "trim(string)", Doc: "The string without leading and trailing white space.", call: strFn(func(s string) any { return trim(s) })},
 	{Name: "string", Min: 1, Max: 1, Signature: "string(value)", Doc: "The value as text, as a placeholder shows it.", call: func(a []any) any { return built(Display(a[0])) }},
 	{Name: "number", Min: 1, Max: 1, Signature: "number(value)", Doc: "A number, or a string holding one such as '12.5', as a number; otherwise null.", call: fnNumber},
 }
@@ -228,7 +228,32 @@ func Parse(src string) (*Expr, error) {
 	if p.pos < len(p.src) {
 		return nil, p.errorf("unexpected %q", p.src[p.pos:])
 	}
+	if err := checkDepth(n, 0); err != nil {
+		return nil, err
+	}
 	return &Expr{root: n, src: strings.TrimSpace(src)}, nil
+}
+
+// checkDepth checks a parsed tree nests no more than MaxDepth operators,
+// calls and members, however they're written: the parser counts them as
+// it goes, but brackets start its count again.
+func checkDepth(n *node, pos int) error {
+	if height(n) > MaxDepth {
+		return &Error{Pos: pos, Msg: fmt.Sprintf("expression nests more than %d levels", MaxDepth)}
+	}
+	return nil
+}
+
+// height is how deeply a tree's operators, calls and members nest.
+func height(n *node) int {
+	h := 0
+	for _, a := range n.args {
+		h = max(h, height(a))
+	}
+	if n.op == opLit || n.op == opVar {
+		return h
+	}
+	return h + 1
 }
 
 // MustParse parses an expression and panics if it can't.
@@ -1036,13 +1061,13 @@ func jsSpace(r rune) bool {
 	return r >= 0x2000 && r <= 0x200a
 }
 
-func strFn(fn func(string) string) func([]any) any {
+func strFn(fn func(string) any) func([]any) any {
 	return func(a []any) any {
 		s, ok := a[0].(string)
 		if !ok {
 			return nil
 		}
-		return built(fn(s))
+		return fn(s)
 	}
 }
 

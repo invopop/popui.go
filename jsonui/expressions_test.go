@@ -180,6 +180,14 @@ func TestExpressionErrors(t *testing.T) {
 			`{"data": {"a": [{"__proto__": {}}]}, "components": []}`,
 			`panel data: "__proto__" would set an object's prototype in the browser, so it can't be a member of the data`,
 		},
+		"action proto": {
+			`{"data": {"n": 1}, "init": {"action": "alert", "message": "x", "__proto__": {"into": "destroy"}}, "components": []}`,
+			`init: action "alert": "__proto__" would set an object's prototype in the browser, so it can't be a member of an action`,
+		},
+		"nested action proto": {
+			`{"data": {"n": 1}, "components": [{"is": "button", "on": {"click": {"action": "alert", "message": "x", "detail": {"__proto__": {}}}}}]}`,
+			`button on: click: action "alert": "__proto__" would set an object's prototype in the browser, so it can't be a member of an action`,
+		},
 		"list index with zeros": {
 			`{"data": {"l": ["x", "y"]}, "components": [{"is": "text", "bind": "l.01"}]}`,
 			`text bind: data has no "l.01"`,
@@ -236,15 +244,19 @@ func TestComputedItems(t *testing.T) {
 	)
 }
 
+// computedPanel is the JSON of a panel with data, computed values and
+// components.
+func computedPanel(data map[string]any, defs map[string]string, components ...any) string {
+	raw, _ := json.Marshal(map[string]any{"data": data, "computed": defs, "components": append([]any{}, components...)})
+	return string(raw)
+}
+
 func TestComputedChain(t *testing.T) {
 	defs := map[string]string{"c0": "n"}
 	for i := 1; i <= expr.MaxDepth; i++ {
 		defs[fmt.Sprintf("c%d", i)] = fmt.Sprintf("c%d", i-1)
 	}
-	doc := func(defs map[string]string) string {
-		raw, _ := json.Marshal(map[string]any{"data": map[string]any{"n": 1}, "computed": defs, "components": []any{}})
-		return string(raw)
-	}
+	doc := func(defs map[string]string) string { return computedPanel(map[string]any{"n": 1}, defs) }
 	_, err := render(t, Options{}, doc(defs))
 	want := fmt.Sprintf("computed: c%d reads values that read each other more than %d deep", expr.MaxDepth, expr.MaxDepth)
 	if err == nil || err.Error() != want {
@@ -259,13 +271,23 @@ func TestComputedChain(t *testing.T) {
 func TestComputedStringLimit(t *testing.T) {
 	// Values doubling each other stop at expr.MaxString.
 	defs := map[string]string{"c0": "'xxxxxxxx'"}
-	for i := 1; i <= 20; i++ {
+	for i := 1; i <= 16; i++ {
 		defs[fmt.Sprintf("c%d", i)] = fmt.Sprintf("c%d + c%d", i-1, i-1)
 	}
-	raw, _ := json.Marshal(map[string]any{"data": map[string]any{}, "computed": defs,
-		"components": []any{map[string]any{"is": "text", "bind": "c17"}, map[string]any{"is": "text", "bind": "c20"}}})
-	out := renderPanel(t, Options{}, string(raw))
-	assertContains(t, out, `<span x-text="c17">`+strings.Repeat("x", 1<<20)+`</span>`, `<span x-text="c20"></span>`)
+	out := renderPanel(t, Options{}, computedPanel(map[string]any{}, defs,
+		map[string]any{"is": "text", "bind": "c13"}, map[string]any{"is": "text", "bind": "c16"}))
+	assertContains(t, out, `<span x-text="c13">`+strings.Repeat("x", expr.MaxString)+`</span>`, `<span x-text="c16"></span>`)
+}
+
+func TestComputedCount(t *testing.T) {
+	defs := map[string]string{}
+	for i := range MaxComputed + 1 {
+		defs[fmt.Sprintf("c%d", i)] = "n"
+	}
+	_, err := render(t, Options{}, computedPanel(map[string]any{"n": 1}, defs))
+	if want := "computed: a panel may have at most 64 values"; err == nil || err.Error() != want {
+		t.Errorf("error %v, want %q", err, want)
+	}
 }
 
 func TestTrustedDataHooks(t *testing.T) {

@@ -98,7 +98,7 @@
   // Strings an expression builds are null past maxString characters, as
   // expr.MaxString says, so values building on each other can't exhaust
   // memory.
-  const maxString = 1 << 20;
+  const maxString = 1 << 16;
   const built = (s) => (s.length <= maxString ? s : null);
   const truthy = (v) => Boolean(v);
   const index = /^(0|[1-9]\d*)$/;

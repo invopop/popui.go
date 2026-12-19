@@ -165,11 +165,11 @@ templ jsonUI() {
 				<li>== compares null, booleans, numbers and strings without converting them, so { `1 == '1'` } is false; lists and objects are never equal. A select's model is a string, so compare it with string ids or use { `string(item.id)` }.</li>
 				<li>+ adds numbers and joins text when either side is a string, with null as nothing. ! && || and conditions treat null, false, 0 and "" as false, as JavaScript does; && and || give true or false.</li>
 				<li>A placeholder shows null as nothing, and lists and objects as JSON. Placeholders that are only data paths work as they always have.</li>
-				<li>Computed values can read each other, but not in a cycle nor in a chain more than 32 deep, and aren't part of the data actions send, such as a snapshot or "dispatch". Their first values are worked out when the panel is rendered.</li>
+				<li>A panel may have up to 64 computed values. They can read each other, but not in a cycle nor in a chain more than 32 deep, and aren't part of the data actions send, such as a snapshot or "dispatch". Their first values are worked out when the panel is rendered.</li>
 				<li>Computed values can't be changed: "model", "set", "into" and "busy" can't write to them, nor to the items of an "each" over a computed list, which may be the items of a list in the data.</li>
 				<li>A computed value may be null, such as an item not found in a list, as may the items of a computed list, such as those map gives. Binds, "show" conditions and "each" lists of paths into them, such as { `"agent.label"` }, read null rather than failing, and "each" over a null list repeats nothing.</li>
 				<li>Computed names are plain identifiers not already in the data. They can't start with $, nor be item, index, init, destroy, a JavaScript keyword such as class or true, or String, which the panel's bindings use.</li>
-				<li>Numbers that overflow, such as { `1e308 * 10` }, give null, as does text built with +, join, lower, upper or string that would be longer than 1,048,576 characters (UTF-16 code units, as JavaScript counts them). Text functions and lists or objects shown as text give the same result in Go and in the browser: lists and objects are written as JSON with their members sorted.</li>
+				<li>Numbers that overflow, such as { `1e308 * 10` }, give null, as does text built with +, join, lower, upper or string that would be longer than 65,536 characters (UTF-16 code units, as JavaScript counts them). Text functions and lists or objects shown as text give the same result in Go and in the browser: lists and objects are written as JSON with their members sorted.</li>
 				<li>In strict mode every name an expression reads must be in the data or the computed values. Members aren't checked, as the data may be filled in later, such as a list the host loads.</li>
 			</ul>
 		</div>
@@ -185,7 +185,7 @@ templ jsonUI() {
 				<li>actions the host hasn't allowed, or unknown handlers</li>
 				<li>expressions that don't parse, or that read names the panel's data and computed values don't have</li>
 				<li>data with an init or destroy member, which Alpine runs as script, or actions that write to them</li>
-				<li>data with a __proto__ member anywhere, which would set an object's prototype in the browser</li>
+				<li>data or actions with a __proto__ member anywhere, which would set an object's prototype in the browser</li>
 			</ul>
 			@modules.APITable(modules.APITableProps{
 				Title: "jsonui.Options",

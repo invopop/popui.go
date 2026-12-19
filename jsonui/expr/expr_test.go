@@ -173,6 +173,18 @@ func TestLimits(t *testing.T) {
 	if _, err := expr.Parse("'" + strings.Repeat("x", expr.MaxLength) + "'"); err == nil {
 		t.Error("long source parsed")
 	}
+	// Brackets start the parser's count again, so the finished tree is
+	// checked too.
+	grouped := "(" + strings.Repeat("a.", 31) + "b)" + strings.Repeat(".c", 32)
+	if _, err := expr.Parse(grouped); err == nil || !strings.Contains(err.Error(), "nests more than 32 levels") {
+		t.Errorf("grouped members: %v", err)
+	}
+	if _, err := expr.ParseTemplate("x {{ " + grouped + " }}"); err == nil {
+		t.Error("grouped members parsed in a template")
+	}
+	if _, err := expr.Parse(strings.Repeat("a.", 31) + "b"); err != nil {
+		t.Errorf("32 members: %v", err)
+	}
 }
 
 // stringLimitCases check expr.MaxString, counted in UTF-16 code units as
@@ -182,24 +194,27 @@ var stringLimitCases = []struct {
 	src  string
 	want int
 }{
-	{"half + half", 1 << 20},
+	{"half + half", expr.MaxString},
 	{"half + half + 'y'", -1},
-	{"astral + half", 1 << 20},
+	{"astral + half", expr.MaxString},
 	{"astral + half + 'y'", -1},
-	{"join(halves, '')", 1 << 20},
+	{"join(halves, '')", expr.MaxString},
 	{"join(halves)", -1},
 	{"string(halves)", -1},
 	{"upper(sharp)", -1},
-	{"lower(sharp)", 1<<19 + 1},
+	{"lower(sharp)", expr.MaxString/2 + 1},
+	// trim never makes a string longer, so it isn't limited.
+	{"trim(long)", expr.MaxString + 1},
 }
 
 func TestStringLimit(t *testing.T) {
-	half := strings.Repeat("x", 1<<19)
+	half := strings.Repeat("x", expr.MaxString/2)
 	data := expr.Data(map[string]any{
 		"half":   half,
-		"astral": strings.Repeat("😀", 1<<18),
+		"astral": strings.Repeat("😀", expr.MaxString/4),
 		"halves": []any{half, half},
-		"sharp":  strings.Repeat("ß", 1<<19+1),
+		"sharp":  strings.Repeat("ß", expr.MaxString/2+1),
+		"long":   strings.Repeat("x", expr.MaxString+1),
 	})
 	for _, tc := range stringLimitCases {
 		got := -1
