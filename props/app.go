@@ -7,6 +7,10 @@ type App struct {
 	Title       string
 	Description string
 
+	// Lang is the language of the page, such as "en" or "cs", set as the
+	// `lang` attribute of the `<html>` element.
+	Lang string
+
 	// Accent color for the application.
 	AccentColor string
 
