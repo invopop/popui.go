@@ -9,15 +9,21 @@ import (
 	"github.com/invopop/popui.go/props"
 )
 
+// hxGet is the htmx attribute the tests put on links.
+const hxGet = "hx-get"
+
+// justNow is the text for a time within a minute of now.
+const justNow = "now"
+
 // relativeTimeCases are shared with tests/relative_time.test.cjs, which
 // checks popui.formatRelativeTime gives the same English text.
 var relativeTimeCases = []struct {
 	ago  time.Duration
 	want string
 }{
-	{0, "now"},
-	{59 * time.Second, "now"},
-	{-30 * time.Second, "now"},
+	{0, justNow},
+	{59 * time.Second, justNow},
+	{-30 * time.Second, justNow},
 	{time.Minute, "1 minute ago"},
 	{5*time.Minute + 30*time.Second, "5 minutes ago"},
 	{time.Hour, "1 hour ago"},
@@ -81,7 +87,7 @@ func TestCommentButton(t *testing.T) {
 		Author:         "Agent",
 		Agent:          true,
 		Replies:        1,
-		LinkAttributes: templ.Attributes{"hx-get": "/comments/2"},
+		LinkAttributes: templ.Attributes{hxGet: "/comments/2"},
 	}), nil)
 	for _, want := range []string{"data-agent", `<button type="button"`, `hx-get="/comments/2"`, "<svg", ">1 reply</p>"} {
 		if !strings.Contains(html, want) {
