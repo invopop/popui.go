@@ -68,7 +68,9 @@ templ Comment(opts ...props.Comment) {
 				} else {
 					<span class={ commentAuthorClasses(p, false) }>{ p.Author }</span>
 				}
-				@RelativeTime(props.RelativeTime{Time: p.Time, Class: "text-sm text-foreground-default-tertiary"})
+				// Positioned, so it sits above the link stretched over the comment and
+				// its title, the full date, shows on hover.
+				@RelativeTime(props.RelativeTime{Time: p.Time, Class: "relative text-sm text-foreground-default-tertiary"})
 			</div>
 		</div>
 		<div
