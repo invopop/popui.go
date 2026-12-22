@@ -9,7 +9,6 @@ import (
 
 	"github.com/a-h/templ"
 	"github.com/invopop/popui.go"
-	"github.com/invopop/popui.go/examples"
 	"github.com/invopop/popui.go/internal/docs"
 	"github.com/invopop/popui.go/internal/docs/assets"
 	"github.com/invopop/popui.go/internal/docs/playground"
@@ -60,23 +59,10 @@ func (s *serveOpts) runE(cmd *cobra.Command, _ []string) error {
 	})
 	e.Any(playground.Path+"*", echo.WrapHandler(playground.Handler()))
 
-	// Older examples are provided here for testing
-	e.GET("/examples/admin", renderComponent(examples.Admin()))
-	e.GET("/examples/app", renderComponent(examples.App()))
-	e.GET("/examples/console", renderComponent(examples.Console()))
-	e.GET("/examples/prose", renderComponent(examples.Prose()))
-	e.GET("/examples/stress", renderComponent(examples.Stress()))
-
-	// Wizard example
-	e.GET("/examples/wizard", renderComponent(examples.Wizard()))
-	e.GET("/examples/wizard/start", renderComponent(examples.Wizard()))
-	e.GET("/examples/wizard/step-one", renderComponent(examples.WizardStepOne()))
-	e.GET("/examples/wizard/step-two", renderComponent(examples.WizardStepTwo()))
-	e.GET("/examples/wizard/step-three", renderComponent(examples.WizardStepThree()))
-	e.GET("/examples/wizard/step-four", renderComponent(examples.WizardStepFour()))
-	e.GET("/examples/wizard/confirm", renderComponent(examples.WizardConfirm()))
-	e.GET("/examples/wizard/success", renderComponent(examples.WizardSuccess()))
-	e.GET("/examples/wizard/error", renderComponent(examples.WizardError()))
+	// Example pages, which `popui build` also publishes
+	for _, r := range exampleRoutes {
+		e.GET(r.Path, renderComponent(r.Component))
+	}
 
 	var startErr error
 	go func() {
