@@ -153,3 +153,11 @@ func TestCommentsResolvedGroup(t *testing.T) {
 		}
 	}
 }
+
+func TestCommentBodyActions(t *testing.T) {
+	html := renderWith(t, Comment(props.Comment{Author: "Sam Lown", Href: "/comments/1"}), nil)
+	// Body links and buttons stay above the link stretched over the comment.
+	if !strings.Contains(html, "[&amp;_a]:relative [&amp;_button]:relative") {
+		t.Errorf("body actions not raised in:\n%s", html)
+	}
+}

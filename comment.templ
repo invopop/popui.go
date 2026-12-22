@@ -79,6 +79,9 @@ templ Comment(opts ...props.Comment) {
 					"text-base text-foreground break-words",
 					commentClamp(p.Clamp),
 					classes.If(p.Resolved, "text-foreground-default-secondary"),
+					// Links and buttons in the body sit above the link stretched over
+					// the comment, so they keep their own action.
+					"[&_a]:relative [&_button]:relative",
 				),
 			}
 		>
