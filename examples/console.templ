@@ -1,17 +1,286 @@
 package examples
 
 import (
+	"github.com/invopop/icons"
 	"github.com/invopop/popui.go"
 	"github.com/invopop/popui.go/props"
 )
 
+// consoleInvoice is a row of the console's invoice list.
+type consoleInvoice struct {
+	Series, Code, Created, Type              string
+	Supplier, SupplierTaxCode, SupplierCountry string
+	Customer, CustomerTaxCode, CustomerCountry string
+	Signed                                   bool
+}
+
+var consoleInvoices = []consoleInvoice{
+	{"OUTATIME", "0003", "2026-11-03 15:39", "Standard", "Alberto Fernández-Capel", "", "GB", "Dr. Emmett Brown", "", "US", true},
+	{"OUTATIME", "0002", "2026-11-03 15:35", "Standard", "Alberto Fernández-Capel", "", "GB", "Dr. Emmett Brown", "", "US", true},
+	{"OUTATIME", "0001", "2026-11-03 15:31", "Standard", "Dr. Emmett Brown", "", "US", "Marty McFly", "", "US", false},
+}
+
+// Console replicates the Invopop console's invoice list: the dark sidebar
+// of a sandbox workspace, the page header with its primary action, the
+// list's toolbar, the invoices in a table with column menus, and the
+// pagination under it.
 templ Console() {
-	@popui.App(props.App{Title: "Invopop - Console panel"}) {
-		@popui.Main() {
-			@liveWorkspacesApp()
-			@popui.Info() {
-				You should see an error in the console...
+	@popui.App(props.App{Title: "Invopop - Console"}) {
+		@consoleSidebar()
+		@popui.Header(props.Header{
+			Breadcrumbs: []props.Breadcrumb{{Label: "Invoices"}},
+		}) {
+			@popui.Button(props.Button{Variant: props.ButtonVariantPrimary}) {
+				@icons.Add()
+				<span>New invoice</span>
+			}
+		}
+		@popui.Main(props.Main{Class: "justify-start gap-0"}) {
+			@consoleSandboxBanner()
+			@consoleToolbar()
+			@consoleInvoiceTable()
+			@popui.TablePagination(props.TablePagination{
+				CurrentPage: 1,
+				TotalPages:  1,
+				TotalItems:  len(consoleInvoices),
+				RowsPerPage: 50,
+				ItemsLabel:  "items",
+				PrevPageURL: "#",
+				NextPageURL: "#",
+			})
+		}
+	}
+}
+
+templ consoleSidebar() {
+	@popui.Sidebar(props.Sidebar{Title: "Alberto's test", Variant: props.SidebarVariantDark}) {
+		@popui.SidebarHeader() {
+			@popui.Avatar(props.Avatar{Initial: "A"})
+			<span class="flex-1">Alberto's test</span>
+			@popui.Button(props.Button{
+				Variant: props.ButtonVariantTransparent,
+				Size:    props.ButtonSizeIcon,
+				Class:   "-mr-1",
+			}) {
+				@icons.DropdownDown()
+			}
+		}
+		@popui.SidebarContent() {
+			@popui.Input(props.Input{
+				Type:        "search",
+				Size:        props.InputSizeSmall,
+				Placeholder: "Search",
+				Icon:        icons.Search(),
+				Class:       "w-full",
+			})
+			@popui.SidebarSection(props.SidebarSection{Title: "Apps"}) {
+				@popui.SidebarItem(props.SidebarItem{Href: "#"}) {
+					@icons.Envelope()
+					<span>Email</span>
+				}
+			}
+			@popui.SidebarSection(props.SidebarSection{Title: "Documents"}) {
+				@popui.SidebarGroup(props.SidebarGroup{
+					Header:           consoleSidebarInvoices(),
+					HeaderAttributes: templ.Attributes{"href": "#", "class": "bg-background-default-secondary"},
+				}) {
+					@popui.SidebarItem(props.SidebarItem{Href: "#"}) {
+						<span>Sales</span>
+					}
+					@popui.SidebarItem(props.SidebarItem{Href: "#"}) {
+						<span>Expenses</span>
+					}
+				}
+				@popui.SidebarItem(props.SidebarItem{Href: "#"}) {
+					@icons.Order()
+					<span>Orders</span>
+				}
+				@popui.SidebarItem(props.SidebarItem{Href: "#"}) {
+					@icons.Van()
+					<span>Deliveries</span>
+				}
+				@popui.SidebarItem(props.SidebarItem{Href: "#"}) {
+					@icons.Payment()
+					<span>Payments</span>
+				}
+				@popui.SidebarItem(props.SidebarItem{Href: "#"}) {
+					@icons.Flag()
+					<span>Statuses</span>
+				}
+				@popui.SidebarItem(props.SidebarItem{Href: "#"}) {
+					@icons.Team()
+					<span class="flex-1">Parties</span>
+					@icons.ChevronRight()
+				}
+				@popui.SidebarItem(props.SidebarItem{Href: "#"}) {
+					@icons.Box()
+					<span>Items</span>
+				}
+			}
+			@popui.SidebarSection(props.SidebarSection{Title: "Automations"}) {
+				@popui.SidebarItem(props.SidebarItem{Href: "#"}) {
+					@icons.Workflow()
+					<span>Workflows</span>
+				}
+				@popui.SidebarItem(props.SidebarItem{Href: "#"}) {
+					@icons.History()
+					<span>Job history</span>
+				}
+			}
+			@popui.SidebarSection(props.SidebarSection{Title: "Configuration"}) {
+				@popui.SidebarItem(props.SidebarItem{Href: "#"}) {
+					@icons.List()
+					<span>Series</span>
+				}
+				@popui.SidebarItem(props.SidebarItem{Href: "#"}) {
+					@icons.Key()
+					<span>API Keys</span>
+				}
+			}
+		}
+		@popui.SidebarFooter() {
+			@popui.SidebarSection() {
+				@popui.SidebarItem(props.SidebarItem{Href: "#"}) {
+					@icons.Question()
+					<span>Help</span>
+				}
 			}
 		}
 	}
+}
+
+templ consoleSidebarInvoices() {
+	@icons.Invoice()
+	<span>Invoices</span>
+}
+
+// consoleSandboxBanner tells the user they're in a sandbox workspace.
+templ consoleSandboxBanner() {
+	<div class="flex items-center gap-2 px-4 py-1.5 bg-background-success text-foreground-success text-sm">
+		<span class="font-medium">Sandbox</span>
+		@icons.Info()
+		<span class="flex-1 text-center">You're testing in a sandbox — your place to experiment with Invopop functionality.</span>
+	</div>
+}
+
+// consoleToolbar holds the list's filters on the left and its view
+// controls on the right.
+templ consoleToolbar() {
+	<div class="flex items-center gap-2 px-4 py-3">
+		@popui.Button(props.Button{Size: props.ButtonSizeSmall}) {
+			@icons.Filter()
+			<span>Filter</span>
+		}
+		@popui.Button(props.Button{Variant: props.ButtonVariantTransparent, Size: props.ButtonSizeIcon}) {
+			@icons.Search()
+		}
+		<span class="flex-1"></span>
+		@popui.Button(props.Button{Variant: props.ButtonVariantTransparent, Size: props.ButtonSizeIcon}) {
+			@icons.Reload()
+		}
+		@popui.TagStatus(props.TagStatus{Label: "Live", Status: "green", Dot: true})
+		@popui.Button(props.Button{Variant: props.ButtonVariantTransparent, Size: props.ButtonSizeIcon}) {
+			@icons.Sliders()
+		}
+	</div>
+}
+
+templ consoleInvoiceTable() {
+	@popui.Table(props.Table{
+		ID:        "invoices",
+		Resizable: true,
+		Freezable: true,
+		Columns: []props.TableColumn{
+			{Key: "select", Header: consoleSelectAll(), Width: 44, MinWidth: 44, Frozen: true},
+			{Key: "series", Title: "Series", Width: 180, MinWidth: 100, Frozen: true},
+			{Key: "code", Title: "Code", Width: 190, MinWidth: 100},
+			{Key: "created", Title: "Created", Width: 170, MinWidth: 140, Sort: props.TableColumnSortDescending,
+				SortAscending:  templ.Attributes{"href": "?sort=created"},
+				SortDescending: templ.Attributes{"href": "?sort=-created"},
+			},
+			{Key: "state", Title: "State", Width: 130, MinWidth: 100},
+			{Key: "type", Title: "Type", Width: 130, MinWidth: 100},
+			{Key: "supplier", Title: "Supplier Name", Width: 220, MinWidth: 150},
+			{Key: "supplier_tax_code", Title: "Supplier Tax Code", Width: 170, MinWidth: 120},
+			{Key: "supplier_country", Title: "Supplier Country", Width: 160, MinWidth: 120},
+			{Key: "customer", Title: "Customer Name", Width: 220, MinWidth: 150},
+			{Key: "customer_tax_code", Title: "Customer Tax Code", Width: 170, MinWidth: 120},
+			{Key: "customer_country", Title: "Customer Country", Width: 160, MinWidth: 120},
+			{Key: "actions", Width: 56, MinWidth: 56},
+		},
+	}) {
+		<tbody>
+			for _, inv := range consoleInvoices {
+				<tr>
+					<td>
+						@popui.Checkbox(props.Checkbox{Name: "selected", Value: inv.Code})
+					</td>
+					<td>{ inv.Series }</td>
+					<td>
+						<span class="flex items-center gap-2">
+							<span class="font-mono">{ inv.Code }</span>
+							if inv.Signed {
+								<span class="text-icon-default-secondary [&_svg]:size-4">
+									@icons.Sign()
+								</span>
+							}
+						</span>
+					</td>
+					<td><span class="font-mono">{ inv.Created }</span></td>
+					<td>
+						@popui.TagStatus(props.TagStatus{Label: "Empty", Status: "empty", Dot: true})
+					</td>
+					<td>{ inv.Type }</td>
+					<td>{ inv.Supplier }</td>
+					<td>
+						@consoleTaxCode(inv.SupplierTaxCode)
+					</td>
+					<td>{ inv.SupplierCountry }</td>
+					<td>{ inv.Customer }</td>
+					<td>
+						@consoleTaxCode(inv.CustomerTaxCode)
+					</td>
+					<td>{ inv.CustomerCountry }</td>
+					<td>
+						@popui.Menu(props.Menu{
+							RightAlign: true,
+							Trigger:    consoleRowMenuTrigger(),
+						}) {
+							@popui.MenuItem() {
+								@icons.View()
+								<span>View</span>
+							}
+							@popui.MenuItem() {
+								@icons.Duplicate()
+								<span>Duplicate</span>
+							}
+							@popui.MenuSeparator()
+							@popui.MenuItem(props.MenuItem{Variant: props.MenuItemVariantDanger}) {
+								@icons.Delete()
+								<span>Delete</span>
+							}
+						}
+					</td>
+				</tr>
+			}
+		</tbody>
+	}
+}
+
+templ consoleSelectAll() {
+	@popui.Checkbox(props.Checkbox{Name: "select-all"})
+}
+
+templ consoleTaxCode(code string) {
+	if code == "" {
+		<span class="text-foreground-default-tertiary">-</span>
+	} else {
+		<span class="font-mono">{ code }</span>
+	}
+}
+
+templ consoleRowMenuTrigger() {
+	<span class="inline-flex size-7 items-center justify-center rounded-md text-icon hover:bg-background-default-secondary">
+		@icons.Options()
+	</span>
 }

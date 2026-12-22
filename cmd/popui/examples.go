@@ -23,7 +23,6 @@ type exampleRoute struct {
 // /examples/wizard/step-two, resolve as they do on the local server.
 var exampleRoutes = []exampleRoute{
 	{"/examples/admin", examples.Admin()},
-	{"/examples/app", examples.App()},
 	{"/examples/console", examples.Console()},
 	{"/examples/prose", examples.Prose()},
 	{"/examples/stress", examples.Stress()},
