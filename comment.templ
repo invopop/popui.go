@@ -96,8 +96,11 @@ templ commentAvatar(p props.Comment) {
 		a.Class = tailwind.Merge("shrink-0", classes.If(p.Resolved, "text-foreground-default-tertiary"), a.Class)
 	}}
 	if p.AvatarImage != "" {
+		// Avatar shows initials instead of its children, so they go.
+		{{ a.Initial = "" }}
 		@Avatar(a) {
-			@Image(props.Image{Src: p.AvatarImage})
+			// The author's name is beside it, so the picture is decorative.
+			@Image(props.Image{Src: p.AvatarImage, Attributes: templ.Attributes{"alt": ""}})
 		}
 	} else if a.Initial != "" {
 		@Avatar(a)
@@ -149,7 +152,7 @@ templ CommentsResolved(opts ...props.CommentsResolved) {
 			id={ p.ID }
 		}
 		open?={ p.Open }
-		class={ tailwind.Merge("group", p.Class) }
+		class={ tailwind.Merge("group/resolved", p.Class) }
 		{ p.Attributes... }
 	>
 		<summary
@@ -161,8 +164,8 @@ templ CommentsResolved(opts ...props.CommentsResolved) {
 				),
 			}
 		>
-			<span class="group-open:hidden">{ label }</span>
-			<span class="hidden group-open:inline">{ hide }</span>
+			<span class="group-open/resolved:hidden">{ label }</span>
+			<span class="hidden group-open/resolved:inline">{ hide }</span>
 		</summary>
 		<div class="mt-5 flex flex-col gap-5">
 			{ children... }

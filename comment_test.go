@@ -129,3 +129,27 @@ func TestInitials(t *testing.T) {
 		}
 	}
 }
+
+func TestCommentAvatarImage(t *testing.T) {
+	html := renderWith(t, Comment(props.Comment{
+		Author:      "Sam Lown",
+		Avatar:      props.Avatar{Initial: "SL"},
+		AvatarImage: "/sam.png",
+	}), nil)
+	if !strings.Contains(html, `src="/sam.png"`) || !strings.Contains(html, `alt=""`) {
+		t.Errorf("want the picture, marked decorative, in:\n%s", html)
+	}
+	if strings.Contains(html, ">SL<") || strings.Contains(html, "//") {
+		t.Errorf("want neither initials nor template comments in:\n%s", html)
+	}
+}
+
+func TestCommentsResolvedGroup(t *testing.T) {
+	html := renderWith(t, CommentsResolved(props.CommentsResolved{Count: 1}), nil)
+	// A named group, so an open Accordion around it doesn't switch the label.
+	for _, want := range []string{"group/resolved", "group-open/resolved:hidden", "group-open/resolved:inline"} {
+		if !strings.Contains(html, want) {
+			t.Errorf("missing %s in:\n%s", want, html)
+		}
+	}
+}
