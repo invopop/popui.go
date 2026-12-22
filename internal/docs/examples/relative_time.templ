@@ -1,0 +1,17 @@
+package examples
+
+import (
+	"time"
+
+	"github.com/invopop/popui.go"
+	"github.com/invopop/popui.go/props"
+)
+
+templ RelativeTimeExample() {
+	<ul class="flex flex-col gap-1 text-base text-foreground">
+		<li>Saved @popui.RelativeTime(props.RelativeTime{Time: time.Now()})</li>
+		<li>Sent @popui.RelativeTime(props.RelativeTime{Time: time.Now().Add(-5 * time.Minute)})</li>
+		<li>Registered @popui.RelativeTime(props.RelativeTime{Time: time.Now().Add(-26 * time.Hour)})</li>
+		<li>Created @popui.RelativeTime(props.RelativeTime{Time: time.Date(2025, 3, 16, 14, 2, 0, 0, time.UTC)})</li>
+	</ul>
+}

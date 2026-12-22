@@ -132,6 +132,12 @@ var groups = []*Group{
 				Template: components.Checkbox(),
 			},
 			{
+				Title:    "Comments",
+				Desc:     "Comments with their authors, replies and threads, and resolved comments on request.",
+				Path:     "comments",
+				Template: components.Comments(),
+			},
+			{
 				Title:    "Menu",
 				Desc:     "A dropdown menu of actions that opens from a trigger button.",
 				Path:     "menu",
@@ -214,6 +220,12 @@ var groups = []*Group{
 				Desc:     "A centered modal dialog using the HTML popover API with backdrop overlay.",
 				Path:     "popover",
 				Template: components.Popover(),
+			},
+			{
+				Title:    "RelativeTime",
+				Desc:     "A moment relative to now, such as \"5 minutes ago\", kept current while the page is open.",
+				Path:     "relative-time",
+				Template: components.RelativeTime(),
 			},
 			{
 				Title:    "Radio",

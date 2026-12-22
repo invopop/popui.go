@@ -1,0 +1,226 @@
+package popui
+
+import (
+	"strconv"
+	"strings"
+	"unicode"
+
+	"github.com/invopop/icons"
+	"github.com/invopop/popui.go/classes"
+	"github.com/invopop/popui.go/props"
+	"github.com/invopop/popui.go/tailwind"
+)
+
+// Comments lists Comment children under an optional heading, with
+// CommentsResolved last to show the resolved ones on request. Without a
+// title it holds a thread: the first comment, then CommentReplies with the
+// replies.
+templ Comments(opts ...props.Comments) {
+	{{ p := props.First(opts) }}
+	<section
+		if p.ID != "" {
+			id={ p.ID }
+		}
+		class={ tailwind.Merge("flex flex-col gap-5 font-sans", p.Class) }
+		{ p.Attributes... }
+	>
+		if p.Title != "" {
+			<h2 class="text-base font-medium text-foreground">{ p.Title }</h2>
+		}
+		{ children... }
+	</section>
+}
+
+// Comment shows one comment: its author's avatar and name, when it was
+// written, kept current, its body (the children) and how many replies it
+// has. With Href or LinkAttributes, the whole comment opens its thread.
+templ Comment(opts ...props.Comment) {
+	{{ p := props.First(opts) }}
+	{{ interactive := p.Href != "" || len(p.LinkAttributes) > 0 }}
+	<article
+		data-comment
+		if p.ID != "" {
+			id={ p.ID }
+		}
+		if p.Agent {
+			data-agent
+		}
+		if p.Resolved {
+			data-resolved
+		}
+		class={
+			tailwind.Merge(
+				"relative flex flex-col gap-1 min-w-0",
+				classes.If(interactive, "-m-2 p-2 rounded-lg hover:bg-background-default-secondary"),
+				classes.If(p.Selected, "bg-background-default-secondary"),
+				p.Class,
+			),
+		}
+		{ p.Attributes... }
+	>
+		<div class="flex items-center gap-2 min-w-0">
+			@commentAvatar(p)
+			<div class="flex items-baseline gap-1.5 min-w-0">
+				if p.Href != "" {
+					<a href={ p.Href } class={ commentAuthorClasses(p, true) } { p.LinkAttributes... }>{ p.Author }</a>
+				} else if interactive {
+					<button type="button" class={ commentAuthorClasses(p, true) } { p.LinkAttributes... }>{ p.Author }</button>
+				} else {
+					<span class={ commentAuthorClasses(p, false) }>{ p.Author }</span>
+				}
+				@RelativeTime(props.RelativeTime{Time: p.Time, Class: "text-sm text-foreground-default-tertiary"})
+			</div>
+		</div>
+		<div
+			class={
+				tailwind.Merge(
+					"text-base text-foreground break-words",
+					commentClamp(p.Clamp),
+					classes.If(p.Resolved, "text-foreground-default-secondary"),
+				),
+			}
+		>
+			{ children... }
+		</div>
+		if p.Replies > 0 {
+			<p class="mt-1 text-sm text-foreground-accent">{ countLabel(p.Replies, p.RepliesLabel, "reply", "replies") }</p>
+		}
+	</article>
+}
+
+// commentAvatar is the author's picture, their initials, the bot icon for
+// an agent, or initials taken from their name.
+templ commentAvatar(p props.Comment) {
+	{{
+		a := p.Avatar
+		a.Class = tailwind.Merge("shrink-0", classes.If(p.Resolved, "text-foreground-default-tertiary"), a.Class)
+	}}
+	if p.AvatarImage != "" {
+		@Avatar(a) {
+			@Image(props.Image{Src: p.AvatarImage})
+		}
+	} else if a.Initial != "" {
+		@Avatar(a)
+	} else if p.Agent {
+		{{ a.Class = tailwind.Merge("border border-border [&_svg]:size-3.5", a.Class) }}
+		@Avatar(a) {
+			@icons.Bot()
+		}
+	} else {
+		{{ a.Initial = initials(p.Author) }}
+		@Avatar(a)
+	}
+}
+
+// CommentReplies follows the first comment of a thread with a line saying
+// how many replies it has, then the replies, the Comment children.
+templ CommentReplies(opts ...props.CommentReplies) {
+	{{ p := props.First(opts) }}
+	<div
+		if p.ID != "" {
+			id={ p.ID }
+		}
+		class={ tailwind.Merge("flex flex-col gap-5", p.Class) }
+		{ p.Attributes... }
+	>
+		@Separator(props.Separator{Class: "my-0"}) {
+			{ countLabel(p.Count, p.Label, "reply", "replies") }
+		}
+		{ children... }
+	</div>
+}
+
+// CommentsResolved holds the resolved comments, its Comment children, out
+// of sight behind a button saying how many there are, which shows them.
+templ CommentsResolved(opts ...props.CommentsResolved) {
+	{{ p := props.First(opts) }}
+	{{
+		label := p.Label
+		if label == "" {
+			label = strconv.Itoa(p.Count) + " resolved"
+		}
+		hide := p.HideLabel
+		if hide == "" {
+			hide = "Hide resolved"
+		}
+	}}
+	<details
+		if p.ID != "" {
+			id={ p.ID }
+		}
+		open?={ p.Open }
+		class={ tailwind.Merge("group", p.Class) }
+		{ p.Attributes... }
+	>
+		<summary
+			class={
+				tailwind.Merge(
+					buttonBaseClasses(),
+					buttonClasses(props.ButtonVariantTransparent, props.ButtonSizeSmall),
+					"-ms-2 w-fit list-none text-foreground-default-secondary [&::-webkit-details-marker]:hidden",
+				),
+			}
+		>
+			<span class="group-open:hidden">{ label }</span>
+			<span class="hidden group-open:inline">{ hide }</span>
+		</summary>
+		<div class="mt-5 flex flex-col gap-5">
+			{ children... }
+		</div>
+	</details>
+}
+
+func commentAuthorClasses(p props.Comment, link bool) string {
+	return tailwind.Merge(
+		"truncate text-base font-medium text-foreground",
+		classes.If(p.Resolved, "text-foreground-default-secondary"),
+		// The link stretches over the whole comment, so it's all clickable.
+		classes.If(link, "cursor-pointer text-start outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:outline-2 focus-visible:after:outline-border-selected-bold"),
+	)
+}
+
+// commentClamp keeps the line clamp classes literal so Tailwind compiles
+// them.
+func commentClamp(n int) string {
+	switch n {
+	case 1:
+		return "line-clamp-1"
+	case 2:
+		return "line-clamp-2"
+	case 3:
+		return "line-clamp-3"
+	case 4:
+		return "line-clamp-4"
+	case 5:
+		return "line-clamp-5"
+	case 6:
+		return "line-clamp-6"
+	default:
+		return ""
+	}
+}
+
+// countLabel is label when given, or n with the singular or plural noun.
+func countLabel(n int, label, one, many string) string {
+	if label != "" {
+		return label
+	}
+	if n == 1 {
+		return "1 " + one
+	}
+	return strconv.Itoa(n) + " " + many
+}
+
+// initials takes the first letters of the first and last words of a name.
+func initials(name string) string {
+	words := strings.FieldsFunc(name, func(r rune) bool { return unicode.IsSpace(r) || r == '-' })
+	if len(words) == 0 {
+		return ""
+	}
+	first := []rune(words[0])[:1]
+	if len(words) == 1 {
+		return strings.ToUpper(string(first))
+	}
+	last := []rune(words[len(words)-1])[:1]
+	return strings.ToUpper(string(first) + string(last))
+}

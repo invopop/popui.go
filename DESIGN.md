@@ -63,6 +63,8 @@ Before writing any UI element, check whether PopUI already covers it:
 | Panel beside a page's content | `Accordion` with `Variant: "panel"`, an `Icon` and `Actions` |
 | Dropdown/context actions | `Menu` > `MenuItem` (+ `MenuSeparator` between groups) |
 | Floating content panel | `Popover` |
+| Comments and their threads | `Comments` > `Comment` (+ `CommentReplies` in a thread, `CommentsResolved` for resolved ones) |
+| A time relative to now ("5 minutes ago") | `RelativeTime` |
 | Key-value data display | `Details` > `Detail` (`Layout: "stacked"` for labels above values) |
 | Section heading inside a card or panel | `Title` with `Size: "base"` |
 | Progress through a wizard or multi-step flow | `Steps` > `Step` (+ `SubStep` for the parts of a step) |
@@ -107,6 +109,8 @@ Some requests sound custom but map directly to PopUI components:
 | "a chart / graph / dashboard figure / KPI tile" | `Metric`, `ColumnChart`, `BarList`, `SegmentedBar`, `Sparkline` — no pie charts |
 | "a dropdown menu / three-dot menu" | `Menu` |
 | "a key-value list" | `Details` |
+| "comments / a discussion / notes from the team or an agent" | `Comments` > `Comment`, the thread in a `SidePanel` |
+| "5 minutes ago / timeago" | `RelativeTime` (never format relative times by hand) |
 | "a settings section / form card" | `Fieldset` with `Variant: "card"` (tinted body); add a `TitleGroup` above it for a titled section |
 | "an empty state / zero state" | `PageState` |
 | "a success toast" | `Toast` with `Type: "success"` |
@@ -511,6 +515,8 @@ Breadcrumbs
 | `Stats` / `Stat` | Figures with a label above, in a wrapping row; a `Size: "lg"` stat leads it, and `Align: "end"` keeps the others at the end |
 | `Metric` / `ColumnChart` / `BarList` / `SegmentedBar` / `Sparkline` | Charts drawn on the server: a headline figure with its change and trend, columns over time with a value axis and tooltips, horizontal bars to compare, a whole split into parts in TagStatus colors, and a bare trend line. Values are `ChartValue`s. For screen readers, `ColumnChart` and `SegmentedBar` list them in a table, `BarList` reads as a list, and `Sparkline` by its `Label`, which describes the trend |
 | `Separator` | Dashed horizontal divider |
+| `Comments` / `Comment` / `CommentReplies` / `CommentsResolved` | A list of comments with avatar, author, live time, body (clamped in lists with `Clamp`) and reply count; the whole comment opens its thread with `Href` or `LinkAttributes`. A thread is `Comments` without a title: the first comment, then `CommentReplies`. `Agent: true` marks an agent's comment. Resolved comments go last, in `CommentsResolved` |
+| `RelativeTime` | `<time>` showing "now", "5 minutes ago", "yesterday" or the date, kept current by popui.js in the page's language |
 | `Toast` | Dark floating notification with type icon, optional description and action; shown via `popui.showToast(id)` or `data-toast-trigger` |
 | `StatusBadge` | Icon-led outcome pill: success, failed, warning, running |
 | `Popover` | Floating content panel |

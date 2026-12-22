@@ -1,0 +1,44 @@
+package examples
+
+import (
+	"time"
+
+	"github.com/invopop/popui.go"
+	"github.com/invopop/popui.go/props"
+)
+
+templ CommentsExample() {
+	<div class="w-full max-w-sm">
+		@popui.Comments(props.Comments{Title: "Comments"}) {
+			@popui.Comment(props.Comment{
+				Author:      "Sam Lown",
+				AvatarImage: "https://i.pravatar.cc/150?img=12",
+				Time:        time.Now().Add(-time.Hour),
+				Clamp:       2,
+				Replies:     6,
+			}) {
+				Provider it's not correct
+			}
+			@popui.Comment(props.Comment{
+				Author:  "Agent",
+				Agent:   true,
+				Time:    time.Now().Add(-time.Hour),
+				Clamp:   2,
+				Replies: 6,
+			}) {
+				The customer's address is the block printed at the top of the page; the NIF 123456789R is the guest's, not the company's, so the invoice should be simplified.
+			}
+			@popui.CommentsResolved(props.CommentsResolved{Count: 1}) {
+				@popui.Comment(props.Comment{
+					Author:   "Juan Moliner",
+					Time:     time.Now().AddDate(0, 0, -12),
+					Clamp:    2,
+					Replies:  1,
+					Resolved: true,
+				}) {
+					Why is the financial service at 0% when the development lines are at 21%?
+				}
+			}
+		}
+	</div>
+}
