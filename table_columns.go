@@ -184,6 +184,9 @@ func tableColumnAttributes(c tableColumn, frozen bool, resizable bool) templ.Att
 
 // tableColumnHasMenu reports whether the column's header opens a menu.
 func tableColumnHasMenu(c tableColumn, freezable bool) bool {
+	if c.NoMenu {
+		return false
+	}
 	return freezable || c.sortable() || c.MenuItems != nil
 }
 

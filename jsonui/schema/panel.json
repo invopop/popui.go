@@ -2347,6 +2347,10 @@
           "type": "string",
           "description": "Title is the header's text."
         },
+        "noMenu": {
+          "type": "boolean",
+          "description": "NoMenu leaves the column without a header menu, even with the\ntable's Freezable. Set it when the Header is itself interactive,\nsuch as a select-all Checkbox, which can't sit inside the menu's\nbutton."
+        },
         "width": {
           "type": "integer",
           "description": "Width in pixels. Defaults to 150."

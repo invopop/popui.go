@@ -191,7 +191,7 @@ templ consoleInvoiceTable() {
 		Resizable: true,
 		Freezable: true,
 		Columns: []props.TableColumn{
-			{Key: "select", Header: consoleSelectAll(), Width: 44, MinWidth: 44, Frozen: true},
+			{Key: "select", Header: consoleSelectAll(), NoMenu: true, Width: 44, MinWidth: 44, Frozen: true},
 			{Key: "series", Title: "Series", Width: 180, MinWidth: 100, Frozen: true},
 			{Key: "code", Title: "Code", Width: 190, MinWidth: 100},
 			{Key: "created", Title: "Created", Width: 170, MinWidth: 140, Sort: props.TableColumnSortDescending,
@@ -206,14 +206,18 @@ templ consoleInvoiceTable() {
 			{Key: "customer", Title: "Customer Name", Width: 220, MinWidth: 150},
 			{Key: "customer_tax_code", Title: "Customer Tax Code", Width: 170, MinWidth: 120},
 			{Key: "customer_country", Title: "Customer Country", Width: 160, MinWidth: 120},
-			{Key: "actions", Width: 56, MinWidth: 56},
+			{Key: "actions", NoMenu: true, Width: 56, MinWidth: 56},
 		},
 	}) {
 		<tbody>
 			for _, inv := range consoleInvoices {
 				<tr>
 					<td>
-						@popui.Checkbox(props.Checkbox{Name: "selected", Value: inv.Code})
+						@popui.Checkbox(props.Checkbox{
+							Name:       "selected",
+							Value:      inv.Code,
+							Attributes: templ.Attributes{"aria-label": "Select invoice " + inv.Series + " " + inv.Code},
+						})
 					</td>
 					<td>{ inv.Series }</td>
 					<td>
@@ -268,7 +272,10 @@ templ consoleInvoiceTable() {
 }
 
 templ consoleSelectAll() {
-	@popui.Checkbox(props.Checkbox{Name: "select-all"})
+	@popui.Checkbox(props.Checkbox{
+		Name:       "select-all",
+		Attributes: templ.Attributes{"aria-label": "Select all invoices"},
+	})
 }
 
 templ consoleTaxCode(code string) {

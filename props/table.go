@@ -78,6 +78,11 @@ type TableColumn struct {
 	Title string
 	// Header replaces Title with any content, e.g. a select-all Checkbox.
 	Header templ.Component
+	// NoMenu leaves the column without a header menu, even with the
+	// table's Freezable. Set it when the Header is itself interactive,
+	// such as a select-all Checkbox, which can't sit inside the menu's
+	// button.
+	NoMenu bool
 	// Width in pixels. Defaults to 150.
 	Width int
 	// MinWidth in pixels is the narrowest a user can resize the column to.
