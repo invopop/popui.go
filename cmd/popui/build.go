@@ -50,6 +50,14 @@ func (s *buildOpts) run(_ *cobra.Command, _ []string) error {
 		log.Fatalf("Error rendering index page: %v", err)
 	}
 
+	// Render the example pages that `popui serve` serves
+	for _, r := range exampleRoutes {
+		if err := renderPage(buildOutputPath, r.file(), r.Component); err != nil {
+			log.Fatalf("Error rendering example page %s: %v", r.Path, err)
+		}
+	}
+	log.Printf("%d example pages published", len(exampleRoutes))
+
 	// Copy over the static assets
 	publicAssetPath := path.Join(buildOutputPath, popui.AssetPath, "assets")
 	err = createFolder(publicAssetPath)
