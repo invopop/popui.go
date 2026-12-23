@@ -682,7 +682,7 @@ func commentsList() templ.Component {
 			}
 			return nil
 		})
-		templ_7745c5c3_Err = popui.Form(props.Form{Class: "flex flex-col gap-2 border-t border-border p-4", Attributes: templ.Attributes{"onsubmit": "event.preventDefault()"}}).Render(templ.WithChildren(ctx, templ_7745c5c3_Var21), templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = popui.Form(props.Form{Class: "flex flex-none flex-col gap-2 border-t border-border p-4", Attributes: templ.Attributes{"onsubmit": "event.preventDefault()"}}).Render(templ.WithChildren(ctx, templ_7745c5c3_Var21), templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1014,7 +1014,7 @@ func commentThreadPanel(i int, t commentThread) templ.Component {
 				}
 				return nil
 			})
-			templ_7745c5c3_Err = popui.Form(props.Form{Class: "flex flex-col gap-2", Attributes: templ.Attributes{"onsubmit": "event.preventDefault()"}}).Render(templ.WithChildren(ctx, templ_7745c5c3_Var38), templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = popui.Form(props.Form{Class: "flex flex-none flex-col gap-2", Attributes: templ.Attributes{"onsubmit": "event.preventDefault()"}}).Render(templ.WithChildren(ctx, templ_7745c5c3_Var38), templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

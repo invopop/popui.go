@@ -224,7 +224,7 @@ templ commentsList() {
 				}
 			}
 		</div>
-		@popui.Form(props.Form{Class: "flex flex-col gap-2 border-t border-border p-4", Attributes: templ.Attributes{"onsubmit": "event.preventDefault()"}}) {
+		@popui.Form(props.Form{Class: "flex flex-none flex-col gap-2 border-t border-border p-4", Attributes: templ.Attributes{"onsubmit": "event.preventDefault()"}}) {
 			@popui.Textarea(props.Textarea{Name: "comment", Placeholder: "Add a comment...", Rows: 2})
 			@popui.ButtonGroup(props.ButtonGroup{Align: props.ButtonGroupAlignRight}) {
 				@popui.Button(props.Button{Variant: props.ButtonVariantPrimary, Size: props.ButtonSizeSmall, Type: "submit"}) {
@@ -285,7 +285,7 @@ templ commentThreadPanel(i int, t commentThread) {
 					}
 				}
 			}
-			@popui.Form(props.Form{Class: "flex flex-col gap-2", Attributes: templ.Attributes{"onsubmit": "event.preventDefault()"}}) {
+			@popui.Form(props.Form{Class: "flex flex-none flex-col gap-2", Attributes: templ.Attributes{"onsubmit": "event.preventDefault()"}}) {
 				@popui.Textarea(props.Textarea{Name: "reply", Placeholder: "Reply...", Rows: 3})
 				@popui.ButtonGroup(props.ButtonGroup{Align: props.ButtonGroupAlignRight}) {
 					@popui.Button(props.Button{Variant: props.ButtonVariantPrimary, Size: props.ButtonSizeSmall, Type: "submit"}) {
