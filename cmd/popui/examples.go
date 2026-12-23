@@ -38,6 +38,13 @@ var exampleRoutes = []exampleRoute{
 	{"/examples/wizard/error", examples.WizardError()},
 }
 
+// The console's invoices each have a page, linked from its list.
+func init() {
+	for _, d := range examples.ConsoleDocuments() {
+		exampleRoutes = append(exampleRoutes, exampleRoute{"/examples/invoices/" + d.Slug, examples.ConsoleInvoice(d)})
+	}
+}
+
 // file is the route's page in the published site, relative to its root.
 func (r exampleRoute) file() string {
 	return strings.TrimPrefix(r.Path, "/") + ".html"

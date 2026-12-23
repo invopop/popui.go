@@ -1,0 +1,295 @@
+package examples
+
+import (
+	"strconv"
+
+	"github.com/invopop/icons"
+	"github.com/invopop/popui.go"
+	"github.com/invopop/popui.go/props"
+)
+
+// ConsoleInvoice is the console's page for one invoice: the document's
+// data laid out as sections of labelled values, or its JSON, beside a
+// panel with its details and the files, activity and metadata of its
+// envelope.
+//
+// Side by side from the lg breakpoint, with each pane scrolling on its
+// own; below it the panel follows the data, and the header's secondary
+// actions move into its menu.
+templ ConsoleInvoice(doc *ConsoleDocument) {
+	@popui.App(props.App{Title: "Invopop - " + doc.Code(), FillViewport: true}) {
+		@consoleSidebar()
+		@popui.Header(props.Header{
+			Breadcrumbs: []props.Breadcrumb{
+				{Label: "Invoices", Href: "/examples/console"},
+				{Label: doc.Code()},
+			},
+		}) {
+			@popui.Button(props.Button{Class: "max-md:hidden"}) {
+				@icons.Edit()
+				<span>Edit</span>
+			}
+			@popui.Button(props.Button{Class: "max-md:hidden"}) {
+				@icons.Preview()
+				<span>Preview</span>
+			}
+			@popui.Button(props.Button{Class: "max-md:hidden"}) {
+				@icons.Duplicate()
+				<span>Replicate</span>
+			}
+			@popui.Button(props.Button{Variant: props.ButtonVariantPrimary}) {
+				@icons.Workflow()
+				<span class="max-sm:hidden">Select workflow</span>
+			}
+			@popui.Menu(props.Menu{
+				RightAlign: true,
+				Trigger:    consoleInvoiceOptionsTrigger(),
+			}) {
+				@popui.MenuItem(props.MenuItem{Class: "md:hidden"}) {
+					@icons.Edit()
+					Edit
+				}
+				@popui.MenuItem(props.MenuItem{Class: "md:hidden"}) {
+					@icons.Preview()
+					Preview
+				}
+				@popui.MenuItem(props.MenuItem{Class: "md:hidden"}) {
+					@icons.Duplicate()
+					Replicate
+				}
+				@popui.MenuSeparator(props.MenuSeparator{Class: "md:hidden"})
+				@popui.MenuItem() {
+					@icons.Download()
+					Download JSON
+				}
+				@popui.MenuItem() {
+					@icons.Download()
+					Download PDF
+				}
+				@popui.MenuSeparator()
+				@popui.MenuItem(props.MenuItem{Variant: props.MenuItemVariantDanger}) {
+					@icons.Delete()
+					Delete
+				}
+			}
+		}
+		@popui.Main(props.Main{Class: "justify-start gap-0 min-h-0 lg:flex-row lg:overflow-hidden"}) {
+			<div class="flex min-w-0 flex-1 flex-col lg:min-h-0 lg:overflow-auto">
+				@consoleDocumentView(doc)
+			</div>
+			<div class="flex shrink-0 flex-col border-t border-border lg:w-[400px] lg:min-h-0 lg:overflow-auto lg:border-t-0 lg:border-l">
+				@consoleDocumentPanel(doc)
+			</div>
+		}
+	}
+}
+
+templ consoleInvoiceOptionsTrigger() {
+	<span class="flex size-8 items-center justify-center rounded-md border border-border-default-secondary bg-background text-icon shadow-button-default [&_svg]:size-4" title="More options">
+		@icons.Options()
+	</span>
+}
+
+// consoleDocumentView shows the document's data as sections, or the
+// envelope's JSON, switched by the control at the top right.
+templ consoleDocumentView(doc *ConsoleDocument) {
+	@popui.Tabs(props.Tabs{
+		Model:   "view",
+		Active:  "data",
+		Variant: "pill",
+		Class:   "[&>[role=tablist]]:w-auto [&>[role=tablist]]:self-end [&>[role=tablist]]:mx-4 [&>[role=tablist]]:mt-3",
+		Tabs: []props.TabItem{
+			{Value: "data", Icon: icons.Block(), Title: "Document data"},
+			{Value: "json", Icon: icons.Code(), Title: "JSON"},
+		},
+	}) {
+		@popui.Tab(props.Tab{Value: "data", Model: "view", Class: "mx-auto w-full max-w-[640px] px-1 pb-20 pt-0"}) {
+			@consoleDocumentSections(doc)
+		}
+		@popui.Tab(props.Tab{Value: "json", Model: "view", Class: "px-4 pb-20"}) {
+			<pre class="overflow-auto rounded-lg border border-border bg-background-default-secondary p-4 font-mono text-sm leading-5 text-foreground">{ doc.JSON() }</pre>
+		}
+	}
+}
+
+// consoleDocumentSections lays the invoice out as the console's form
+// does: its own fields first, then a section per nested part, divided
+// by dashed lines.
+templ consoleDocumentSections(doc *ConsoleDocument) {
+	{{ tree := goblTree("Invoice", doc.Invoice) }}
+	@consoleFormSection(&goblNode{Title: tree.Title, Rows: tree.Rows}, false)
+	for _, child := range tree.Children {
+		@popui.Separator(props.Separator{Class: "my-2"})
+		@consoleFormSection(child, false)
+	}
+}
+
+// consoleFormSection is one collapsible section of the document: its
+// title, its rows of labelled values, and its nested sections, each
+// hanging from a bracket.
+templ consoleFormSection(n *goblNode, nested bool) {
+	<details open class="group w-full">
+		<summary
+			class={
+				"flex cursor-pointer select-none list-none items-center gap-1.5 rounded py-2 pl-3 pr-1",
+				"hover:bg-background-default-secondary [&::-webkit-details-marker]:hidden",
+			}
+		>
+			<span class={ "min-w-0 truncate font-medium text-foreground", templ.KV("text-lg", !nested), templ.KV("text-base", nested) }>{ n.Title }</span>
+			<span class="shrink-0 text-icon-default-secondary transition-transform duration-200 group-open:rotate-0 -rotate-90 [&_svg]:size-4">
+				@icons.DropdownDown()
+			</span>
+		</summary>
+		if len(n.Rows) > 0 {
+			@popui.Details(props.Details{Class: "space-y-0 px-1"}) {
+				for _, r := range n.Rows {
+					@popui.Detail(props.Detail{Label: r.Label, Value: r.Value, Inline: true, Mono: r.Mono})
+				}
+			}
+		}
+		if len(n.Children) > 0 {
+			<div class="flex flex-col pl-2 pt-2">
+				for _, c := range n.Children {
+					<div class="flex items-stretch">
+						<span aria-hidden="true" class="mb-6 w-2 shrink-0 rounded-bl-md border-b border-l border-border-default-secondary"></span>
+						<div class="min-w-0 flex-1 pb-2">
+							@consoleFormSection(c, true)
+						</div>
+					</div>
+				}
+			</div>
+		}
+	</details>
+}
+
+// consoleDocumentPanel is the panel beside the document: its details,
+// then its files, activity, related documents and metadata in tabs.
+templ consoleDocumentPanel(doc *ConsoleDocument) {
+	<div class="px-4 pb-1 pt-3">
+		@popui.Title(props.Title{Size: "base"}) {
+			Details
+		}
+	</div>
+	<div class="border-b border-border px-4 pb-3">
+		@popui.Details() {
+			@popui.Detail(props.Detail{Label: "State", Inline: true}) {
+				@popui.TagStatus(props.TagStatus{Label: doc.State, Status: consoleStateColor(doc.State), Dot: true})
+			}
+			@popui.Detail(props.Detail{Label: "Type", Value: doc.Type(), Inline: true})
+			@popui.Detail(props.Detail{Label: "Issue date", Value: doc.IssueDate(), Inline: true, Mono: true})
+			@popui.Detail(props.Detail{Label: "Total", Value: doc.Total(), Inline: true, Mono: true})
+		}
+	</div>
+	<div class="p-4">
+		@popui.Tabs(props.Tabs{
+			Model:   "panel",
+			Active:  "activity",
+			Variant: "pill",
+			Tabs: []props.TabItem{
+				{Value: "files", Label: "Files"},
+				{Value: "activity", Label: "Activity"},
+				{Value: "related", Label: "Related"},
+				{Value: "meta", Label: "Meta"},
+			},
+		}) {
+			@popui.Tab(props.Tab{Value: "files", Model: "panel", Class: "flex flex-col gap-2 py-4"}) {
+				@consoleDocumentFile(doc.Code()+".pdf", "PDF", "document-pdf", "38 KB · "+doc.Day(0))
+				@consoleDocumentFile(doc.Code()+".xml", "XML", "document-xml", "21 KB · "+doc.Day(0))
+				@consoleDocumentFile("envelope.json", "{ }", "", strconv.Itoa(len(doc.JSON())/1024+1)+" KB · "+doc.Day(0))
+			}
+			@popui.Tab(props.Tab{Value: "activity", Model: "panel", Class: "py-2"}) {
+				@consoleDocumentActivity(doc)
+			}
+			@popui.Tab(props.Tab{Value: "related", Model: "panel", Class: "py-6"}) {
+				@popui.PageState(props.PageState{
+					Illustration: popui.EmptyStateIcon(),
+					Title:        "No related documents",
+					Description:  "Credit notes, corrections and payments of this invoice will be listed here.",
+				})
+			}
+			@popui.Tab(props.Tab{Value: "meta", Model: "panel", Class: "py-4"}) {
+				@popui.Details() {
+					@popui.Detail(props.Detail{
+						Label: "UUID", Value: doc.Envelope.Head.UUID.String(), Inline: true, Mono: true,
+						PrefixLength: 8, SuffixLength: 4,
+						Actions:      []props.DetailAction{{Icon: icons.Duplicate(), Copy: doc.Envelope.Head.UUID.String()}},
+					})
+					@popui.Detail(props.Detail{
+						Label: "Digest", Value: doc.Envelope.Head.Digest.Value, Inline: true, Mono: true,
+						PrefixLength: 8, SuffixLength: 4,
+						Actions:      []props.DetailAction{{Icon: icons.Duplicate(), Copy: doc.Envelope.Head.Digest.Value}},
+					})
+					@popui.Detail(props.Detail{Label: "Schema", Value: "bill/invoice", Inline: true, Mono: true})
+					@popui.Detail(props.Detail{Label: "Regime", Value: doc.Regime(), Inline: true})
+					@popui.Detail(props.Detail{Label: "Addons", Value: doc.Addons(), Inline: true, Mono: true})
+					@popui.Detail(props.Detail{Label: "Signed", Inline: true}) {
+						if doc.Signed {
+							@popui.StatusBadge(props.StatusBadge{Label: "Signed", Status: "success"})
+						} else {
+							@popui.StatusBadge(props.StatusBadge{Label: "Unsigned", Status: "warning"})
+						}
+					}
+				}
+			}
+		}
+	</div>
+}
+
+// consoleDocumentFile is one of the document's generated files.
+templ consoleDocumentFile(name, initial, color, info string) {
+	@popui.FileDownload(props.FileDownload{Hover: true}) {
+		@popui.FileDownloadInfo(props.FileDownloadInfo{Label: name, Value: info}) {
+			@popui.Avatar(props.Avatar{Initial: initial, Color: color, Class: "font-mono"})
+		}
+		@popui.Button(props.Button{Variant: props.ButtonVariantTransparent, Size: props.ButtonSizeIcon, Attributes: templ.Attributes{"aria-label": "Download " + name}}) {
+			@icons.Download()
+		}
+	}
+}
+
+// consoleDocumentActivity is the document's history, newest first, by
+// day.
+templ consoleDocumentActivity(doc *ConsoleDocument) {
+	@consoleActivityDay(doc.Day(1))
+	<ol class="flex flex-col">
+		@consoleActivityItem("S. Lown edited the invoice", "at 18:45:43 (GMT+2) · "+doc.ShortDigest(), "View", icons.Edit(), true)
+	</ol>
+	@consoleActivityDay(doc.Day(0))
+	<ol class="flex flex-col">
+		@consoleActivityItem("File generated - "+doc.Code()+".pdf", "at 12:04:19 (GMT+2) · "+doc.ShortDigest(), "Preview", icons.Placeholder(), false)
+		@consoleActivityItem("File generated - "+doc.Code()+".xml", "at 12:04:17 (GMT+2) · "+doc.ShortDigest(), "Preview", icons.Placeholder(), false)
+		@consoleActivityItem("New version created", "at 12:04:11 (GMT+2) · "+doc.ShortDigest(), "", icons.Edit(), false)
+		@consoleActivityItem("J. Malexebarria ran \"Send invoice\"", "at 12:03:58 (GMT+2) · "+doc.ShortDigest(), "View", icons.Ok(), false)
+		@consoleActivityItem("S. Lown created a new version", "at 09:30:12 (GMT+2) · "+doc.ShortDigest(), "View", icons.Edit(), true)
+	</ol>
+}
+
+templ consoleActivityDay(day string) {
+	<p class="py-2 text-sm font-medium text-foreground-default-secondary">{ day }</p>
+}
+
+// consoleActivityItem is one event of the activity: its icon on the
+// timeline, what happened and when, and a way to see it.
+templ consoleActivityItem(title, meta, action string, icon templ.Component, last bool) {
+	<li class="flex gap-3">
+		<span class="flex shrink-0 flex-col items-center">
+			<span class="flex size-4 items-center justify-center rounded-full border border-border bg-background text-icon-default-secondary [&_svg]:size-2.5">
+				@icon
+			</span>
+			if !last {
+				<span aria-hidden="true" class="w-px flex-1 bg-border-default-secondary"></span>
+			}
+		</span>
+		<div class={ "flex min-w-0 flex-1 items-start justify-between gap-2", templ.KV("pb-4", !last), templ.KV("pb-2", last) }>
+			<div class="min-w-0">
+				<p class="-mt-0.5 text-base font-medium text-foreground">{ title }</p>
+				<p class="truncate text-sm text-foreground-default-secondary">{ meta }</p>
+			</div>
+			if action != "" {
+				@popui.Button(props.Button{Size: props.ButtonSizeSmall, Class: "shrink-0"}) {
+					{ action }
+				}
+			}
+		</div>
+	</li>
+}
