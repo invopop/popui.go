@@ -11,13 +11,13 @@ import (
 // consoleStateColor is the TagStatus colour of an invoice state.
 func consoleStateColor(state string) string {
 	switch state {
-	case "Paid":
+	case consoleStatePaid:
 		return "green"
-	case "Sent":
+	case consoleStateSent:
 		return "blue"
-	case "Error":
+	case consoleStateError:
 		return "red"
-	case "Draft":
+	case consoleStateDraft:
 		return "orange"
 	default:
 		return "empty"

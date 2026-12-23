@@ -97,9 +97,10 @@ func (d *ConsoleDocument) ShortDigest() string {
 	return v
 }
 
-// Regime is the invoice's tax regime, "ES", and Addons its addons.
+// Regime is the invoice's tax regime, "ES".
 func (d *ConsoleDocument) Regime() string { return d.Invoice.GetRegime().String() }
 
+// Addons lists the invoice's addons, "es-verifactu-v1".
 func (d *ConsoleDocument) Addons() string {
 	var keys []string
 	for _, k := range d.Invoice.GetAddons() {
@@ -125,9 +126,11 @@ func consoleDate(t time.Time) string {
 	return fmt.Sprintf("%s %d%s, %d", t.Month().String()[:3], day, suffix, t.Year())
 }
 
-// Supplier and Customer are the parties' names, or a dash for a
-// simplified invoice without a customer.
+// Supplier is the supplier's name.
 func (d *ConsoleDocument) Supplier() string { return partyName(d.Invoice.Supplier) }
+
+// Customer is the customer's name, or a dash for a simplified invoice
+// without one.
 func (d *ConsoleDocument) Customer() string { return partyName(d.Invoice.Customer) }
 
 func partyName(p *org.Party) string {
@@ -146,9 +149,21 @@ func (d *ConsoleDocument) JSON() string {
 	return string(out)
 }
 
-// consoleStates are given to the documents in turn, so the list shows
-// every state.
-var consoleStates = []string{"Paid", "Sent", "Draft", "Paid", "Error", "Sent", "Empty", "Paid", "Draft", "Sent"}
+// The states a document can be in. The examples run no workflow, so the
+// states are given to the documents in turn, and the list shows every
+// one.
+const (
+	consoleStatePaid  = "Paid"
+	consoleStateSent  = "Sent"
+	consoleStateDraft = "Draft"
+	consoleStateError = "Error"
+	consoleStateEmpty = "Empty"
+)
+
+var consoleStates = []string{
+	consoleStatePaid, consoleStateSent, consoleStateDraft, consoleStatePaid, consoleStateError,
+	consoleStateSent, consoleStateEmpty, consoleStatePaid, consoleStateDraft, consoleStateSent,
+}
 
 // ConsoleDocuments are the console's invoices, newest first.
 func ConsoleDocuments() []*ConsoleDocument {
@@ -193,19 +208,9 @@ func loadConsoleDocuments() []*ConsoleDocument {
 	})
 	for i, d := range docs {
 		d.State = consoleStates[i%len(consoleStates)]
-		d.Signed = d.State != "Draft"
+		d.Signed = d.State != consoleStateDraft
 	}
 	return docs
-}
-
-// consoleDocumentBySlug looks a document up by its slug.
-func consoleDocumentBySlug(slug string) *ConsoleDocument {
-	for _, d := range consoleDocuments {
-		if d.Slug == slug {
-			return d
-		}
-	}
-	return nil
 }
 
 // goblNode is a section of a GOBL document as the console shows it: the
