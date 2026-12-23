@@ -495,9 +495,21 @@ Breadcrumbs
 
 ### Tags & Status
 
-`TagStatus` component for displaying workflow/invoice state. Uses `status-{state}` color tokens.
+`TagStatus` component for displaying workflow/invoice state. `Status` takes the name of a color, not of the state, and `Label` the text to show. A `Status` that isn't one of the component's colors draws the tag without color. The color for each state:
 
-**States:** draft, processing, registered, sent, received, paid, completed, error, rejected, void, invalid, empty
+| State | `Status` |
+|-------|----------|
+| Draft | `orange` |
+| Processing | `yellow` |
+| Registered | `purple` |
+| Sent | `blue` |
+| Received | `steelBlue` |
+| Paid | `green` |
+| Completed | `teal` |
+| Error | `red` |
+| Rejected | `crimson` |
+| Void | `grey` (default) |
+| Empty | `empty` |
 
 ### Other Components
 
@@ -850,7 +862,7 @@ bg-background-default-secondary (passed as Class to Fieldset with card variant)
 
 **Status tag:**
 ```go
-@popui.TagStatus(props.TagStatus{Status: "paid"})
+@popui.TagStatus(props.TagStatus{Status: "green", Label: "Paid"})
 ```
 
 **Empty state:**
