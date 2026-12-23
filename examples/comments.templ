@@ -2,6 +2,7 @@ package examples
 
 import (
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/invopop/icons"
@@ -70,12 +71,18 @@ func threadID(i int) string {
 	return "comment-thread-" + strconv.Itoa(i+1)
 }
 
-// openSidePanel is the click handler that opens the side panel with the
-// given ID.
-func openSidePanel(id string) templ.Attributes {
-	return templ.Attributes{
-		"@click": "window.dispatchEvent(new CustomEvent('popui-sidepanel-open', {detail: '" + id + "'}))",
+// openThread is the click handler that shows a comment's thread: it
+// closes any other thread's panel, which would otherwise stay over the
+// one opened, then opens this one.
+func openThread(i int) templ.Attributes {
+	var js strings.Builder
+	for j := range commentThreads {
+		if j != i {
+			js.WriteString("window.dispatchEvent(new CustomEvent('popui-sidepanel-close', {detail: '" + threadID(j) + "'}));")
+		}
 	}
+	js.WriteString("window.dispatchEvent(new CustomEvent('popui-sidepanel-open', {detail: '" + threadID(i) + "'}))")
+	return templ.Attributes{"@click": js.String()}
 }
 
 // openCommentsPanel is the click handler of the header's Comments
@@ -239,7 +246,7 @@ templ commentItem(i int, t commentThread) {
 		Clamp:          2,
 		Replies:        len(t.Replies),
 		Resolved:       t.Resolved,
-		LinkAttributes: openSidePanel(threadID(i)),
+		LinkAttributes: openThread(i),
 	}) {
 		{ t.Body }
 	}

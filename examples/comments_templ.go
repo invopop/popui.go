@@ -11,6 +11,7 @@ import templruntime "github.com/a-h/templ/runtime"
 
 import (
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/invopop/icons"
@@ -79,12 +80,18 @@ func threadID(i int) string {
 	return "comment-thread-" + strconv.Itoa(i+1)
 }
 
-// openSidePanel is the click handler that opens the side panel with the
-// given ID.
-func openSidePanel(id string) templ.Attributes {
-	return templ.Attributes{
-		"@click": "window.dispatchEvent(new CustomEvent('popui-sidepanel-open', {detail: '" + id + "'}))",
+// openThread is the click handler that shows a comment's thread: it
+// closes any other thread's panel, which would otherwise stay over the
+// one opened, then opens this one.
+func openThread(i int) templ.Attributes {
+	var js strings.Builder
+	for j := range commentThreads {
+		if j != i {
+			js.WriteString("window.dispatchEvent(new CustomEvent('popui-sidepanel-close', {detail: '" + threadID(j) + "'}));")
+		}
 	}
+	js.WriteString("window.dispatchEvent(new CustomEvent('popui-sidepanel-open', {detail: '" + threadID(i) + "'}))")
+	return templ.Attributes{"@click": js.String()}
 }
 
 // openCommentsPanel is the click handler of the header's Comments
@@ -172,7 +179,7 @@ func Comments() templ.Component {
 					var templ_7745c5c3_Var5 string
 					templ_7745c5c3_Var5, templ_7745c5c3_Err = templ.JoinStringErrs(strconv.Itoa(len(commentThreads) - 1))
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/comments.templ`, Line: 112, Col: 91}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/comments.templ`, Line: 119, Col: 91}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var5))
 					if templ_7745c5c3_Err != nil {
@@ -721,7 +728,7 @@ func commentItem(i int, t commentThread) templ.Component {
 			var templ_7745c5c3_Var26 string
 			templ_7745c5c3_Var26, templ_7745c5c3_Err = templ.JoinStringErrs(t.Body)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/comments.templ`, Line: 244, Col: 10}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/comments.templ`, Line: 251, Col: 10}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var26))
 			if templ_7745c5c3_Err != nil {
@@ -737,7 +744,7 @@ func commentItem(i int, t commentThread) templ.Component {
 			Clamp:          2,
 			Replies:        len(t.Replies),
 			Resolved:       t.Resolved,
-			LinkAttributes: openSidePanel(threadID(i)),
+			LinkAttributes: openThread(i),
 		}).Render(templ.WithChildren(ctx, templ_7745c5c3_Var25), templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -882,7 +889,7 @@ func commentThreadPanel(i int, t commentThread) templ.Component {
 					var templ_7745c5c3_Var34 string
 					templ_7745c5c3_Var34, templ_7745c5c3_Err = templ.JoinStringErrs(t.Body)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/comments.templ`, Line: 269, Col: 13}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/comments.templ`, Line: 276, Col: 13}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var34))
 					if templ_7745c5c3_Err != nil {
@@ -923,7 +930,7 @@ func commentThreadPanel(i int, t commentThread) templ.Component {
 								var templ_7745c5c3_Var37 string
 								templ_7745c5c3_Var37, templ_7745c5c3_Err = templ.JoinStringErrs(r.Body)
 								if templ_7745c5c3_Err != nil {
-									return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/comments.templ`, Line: 275, Col: 16}
+									return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/comments.templ`, Line: 282, Col: 16}
 								}
 								_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var37))
 								if templ_7745c5c3_Err != nil {
