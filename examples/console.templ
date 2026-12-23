@@ -1,6 +1,8 @@
 package examples
 
 import (
+	"strconv"
+
 	"github.com/invopop/icons"
 	"github.com/invopop/popui.go"
 	"github.com/invopop/popui.go/props"
@@ -8,24 +10,61 @@ import (
 
 // consoleInvoice is a row of the console's invoice list.
 type consoleInvoice struct {
-	Series, Code, Created, Type              string
-	Supplier, SupplierTaxCode, SupplierCountry string
-	Customer, CustomerTaxCode, CustomerCountry string
-	Signed                                   bool
+	Code, State, Supplier, Customer, Total, Created string
+	Signed                                          bool
 }
 
 var consoleInvoices = []consoleInvoice{
-	{"OUTATIME", "0003", "2026-11-03 15:39", "Standard", "Alberto Fernández-Capel", "", "GB", "Dr. Emmett Brown", "", "US", true},
-	{"OUTATIME", "0002", "2026-11-03 15:35", "Standard", "Alberto Fernández-Capel", "", "GB", "Dr. Emmett Brown", "", "US", true},
-	{"OUTATIME", "0001", "2026-11-03 15:31", "Standard", "Dr. Emmett Brown", "", "US", "Marty McFly", "", "US", false},
+	{"INV-2023-019", "Paid", "Quantum Leap", "TechNova Solutions", "750.00 EUR", "Mar 15, 2026", true},
+	{"INV-2023-018", "Paid", "EcoSphere Solutions", "GreenWave Innovations", "1,250.00 EUR", "Jan 10, 2026", true},
+	{"INV-2023-017", "Sent", "Horizon Dynamics", "Skyline Enterprises", "500.00 EUR", "Dec 25, 2025", true},
+	{"INV-2023-016", "Paid", "Future Vision Tech", "Quantum Dynamics", "1,800.00 EUR", "Nov 11, 2025", true},
+	{"INV-2023-015", "Empty", "Summit Peak Ventures", "BrightFuture Tech", "2,200.00 EUR", "Oct 31, 2025", true},
+	{"INV-2023-014", "Error", "Global Nexus", "Pinnacle Ventures", "900.00 EUR", "Sep 20, 2025", true},
+	{"INV-2023-013", "Error", "Pinnacle Strategies", "Nexus Global", "1,600.00 EUR", "Aug 15, 2025", true},
+	{"INV-2023-012", "Paid", "Azure Sky Corp", "Vertex Strategies", "1,100.00 EUR", "Jul 04, 2025", true},
+	{"INV-2023-011", "Draft", "TechForward Solutions", "Blue Horizon Corp", "2,500.00 EUR", "Jun 01, 2025", false},
+	{"INV-2023-010", "Paid", "Nova Innovations", "Innovatech Solutions", "1,400.00 EUR", "May 15, 2025", true},
+	{"INV-2023-009", "Sent", "Aspire Technologies", "Crescent Innovations", "3,000.00 EUR", "Apr 22, 2025", true},
+	{"INV-2023-008", "Paid", "Elysium Innovations", "Summit Technologies", "1,750.00 EUR", "Mar 30, 2025", true},
+	{"INV-2023-007", "Error", "Catalyst Innovations", "Fusion Enterprises", "650.00 EUR", "Feb 14, 2025", true},
+	{"INV-2023-006", "Sent", "Summit Innovations", "Aspire Dynamics", "1,900.00 EUR", "Jan 01, 2025", true},
+	{"INV-2023-005", "Paid", "Fusion Dynamics", "Elysium Solutions", "1,300.00 EUR", "Dec 31, 2024", true},
+	{"INV-2023-004", "Paid", "Synergy Tech", "Catalyst Group", "2,800.00 EUR", "Nov 30, 2024", true},
+	{"INV-2023-003", "Sent", "Elemental Innovations", "Synergy Innovations", "1,050.00 EUR", "Oct 31, 2024", true},
+	{"INV-2023-002", "Paid", "Vanguard Innovations", "Elemental Technologies", "2,100.00 EUR", "Sep 15, 2024", true},
+	{"INV-2023-001", "Draft", "Crescendo Solutions", "Vanguard Solutions", "1,600.00 EUR", "Aug 1, 2024", false},
+	{"INV-2022-090", "Paid", "Catalyst Innovations", "Elysium Solutions", "1,400.00 EUR", "July 29, 2024", true},
+	{"INV-2022-089", "Draft", "Elysium Innovations", "Nexus Global", "1,100.00 EUR", "July 29, 2024", false},
+}
+
+// consoleStateColor is the TagStatus colour of an invoice state.
+func consoleStateColor(state string) string {
+	switch state {
+	case "Paid":
+		return "green"
+	case "Sent":
+		return "blue"
+	case "Error":
+		return "red"
+	case "Draft":
+		return "orange"
+	default:
+		return "empty"
+	}
 }
 
 // Console replicates the Invopop console's invoice list: the dark sidebar
-// of a sandbox workspace, the page header with its primary action, the
-// list's toolbar, the invoices in a table with column menus, and the
-// pagination under it.
+// of a workspace, the page header with its primary action, the list's
+// toolbar, the invoices in a table with column menus, and the pagination
+// under it.
+//
+// The layout follows the viewport: the sidebar folds away below the md
+// breakpoint behind the header's menu button, the toolbar and pagination
+// wrap, and the table scrolls sideways with its first columns frozen
+// and its header pinned while the rows scroll.
 templ Console() {
-	@popui.App(props.App{Title: "Invopop - Console"}) {
+	@popui.App(props.App{Title: "Invopop - Console", FillViewport: true}) {
 		@consoleSidebar()
 		@popui.Header(props.Header{
 			Breadcrumbs: []props.Breadcrumb{{Label: "Invoices"}},
@@ -35,66 +74,92 @@ templ Console() {
 				<span>New invoice</span>
 			}
 		}
-		@popui.Main(props.Main{Class: "justify-start gap-0"}) {
-			@consoleSandboxBanner()
+		@popui.Main(props.Main{Class: "justify-start gap-0 min-h-0"}) {
 			@consoleToolbar()
 			@consoleInvoiceTable()
 			@popui.TablePagination(props.TablePagination{
-				CurrentPage: 1,
-				TotalPages:  1,
-				TotalItems:  len(consoleInvoices),
-				RowsPerPage: 50,
-				ItemsLabel:  "items",
-				PrevPageURL: "#",
-				NextPageURL: "#",
-			})
+				CurrentPage:        1,
+				TotalPages:         20,
+				TotalItems:         25991,
+				RowsPerPage:        100,
+				RowsPerPageOptions: []int{10, 25, 50, 100, 250},
+				ShowRowsPerPage:    true,
+				ItemsLabel:         "invoices",
+				FirstPageURL:       "#",
+				PrevPageURL:        "#",
+				NextPageURL:        "#",
+				LastPageURL:        "#",
+				Class:              "shrink-0 flex-wrap gap-2 h-auto min-h-11 [&>div]:flex-wrap",
+			}) {
+				@popui.ButtonGroup() {
+					@popui.Button(props.Button{
+						Size:       props.ButtonSizeIcon,
+						Attributes: templ.Attributes{"aria-label": "Reload"},
+					}) {
+						@icons.Reload()
+					}
+					@popui.Button(props.Button{
+						Size:       props.ButtonSizeSmall,
+						Attributes: templ.Attributes{"aria-pressed": "true"},
+					}) {
+						@icons.Notification()
+						<span>Live</span>
+					}
+				}
+			}
 		}
 	}
 }
 
 templ consoleSidebar() {
-	@popui.Sidebar(props.Sidebar{Title: "Alberto's test", Variant: props.SidebarVariantDark}) {
+	@popui.Sidebar(props.Sidebar{Title: "Invopop", Variant: props.SidebarVariantDark}) {
 		@popui.SidebarHeader() {
-			@popui.Avatar(props.Avatar{Initial: "A"})
-			<span class="flex-1">Alberto's test</span>
+			@popui.InvopopLogoSquare()
+			<span class="flex-1">Invopop</span>
 			@popui.Button(props.Button{
-				Variant: props.ButtonVariantTransparent,
-				Size:    props.ButtonSizeIcon,
-				Class:   "-mr-1",
+				Variant:    props.ButtonVariantTransparent,
+				Size:       props.ButtonSizeIconSmall,
+				Class:      "[&_svg_*[stroke]]:stroke-[var(--color-icon-inverse-default)]",
 				Attributes: templ.Attributes{"aria-label": "Switch workspace"},
 			}) {
-				@icons.DropdownDown()
+				@icons.ChevronDown()
 			}
 		}
 		@popui.SidebarContent() {
-			@popui.Input(props.Input{
-				Type:        "search",
-				Size:        props.InputSizeSmall,
-				Placeholder: "Search",
-				Icon:        icons.Search(),
-				Class:       "w-full",
-			})
-			@popui.SidebarSection(props.SidebarSection{Title: "Apps"}) {
-				@popui.SidebarItem(props.SidebarItem{Href: "#"}) {
-					@icons.Envelope()
-					<span>Email</span>
-				}
-			}
-			@popui.SidebarSection(props.SidebarSection{Title: "Documents"}) {
+			@consoleSidebarSearch()
+			@popui.SidebarSection() {
 				@popui.SidebarGroup(props.SidebarGroup{
-					Header:           consoleSidebarInvoices(),
-					Selected:         true,
+					Header:           consoleSidebarCountry(),
 					HeaderAttributes: templ.Attributes{"href": "#"},
 				}) {
 					@popui.SidebarItem(props.SidebarItem{Href: "#"}) {
-						<span>Sales</span>
+						<span>Directories</span>
 					}
 					@popui.SidebarItem(props.SidebarItem{Href: "#"}) {
-						<span>Expenses</span>
+						<span>Reporting</span>
+					}
+					@popui.SidebarItem(props.SidebarItem{Href: "#"}) {
+						<span>Parties</span>
 					}
 				}
+			}
+			@popui.SidebarSection(props.SidebarSection{Title: "Apps"}) {
 				@popui.SidebarItem(props.SidebarItem{Href: "#"}) {
-					@icons.Order()
+					@popui.Avatar(props.Avatar{Initial: "C", Class: "!size-4 rounded"})
+					<span>Chargebee</span>
+				}
+				@popui.SidebarItem(props.SidebarItem{Href: "#"}) {
+					@popui.Avatar(props.Avatar{Initial: "S", Class: "!size-4 rounded"})
+					<span>Stripe</span>
+				}
+			}
+			@popui.SidebarSection(props.SidebarSection{Title: "Documents"}) {
+				@popui.SidebarItem(props.SidebarItem{Href: "#", Selected: true}) {
+					@icons.Invoice()
+					<span>Invoices</span>
+				}
+				@popui.SidebarItem(props.SidebarItem{Href: "#"}) {
+					@icons.Note()
 					<span>Orders</span>
 				}
 				@popui.SidebarItem(props.SidebarItem{Href: "#"}) {
@@ -106,13 +171,12 @@ templ consoleSidebar() {
 					<span>Payments</span>
 				}
 				@popui.SidebarItem(props.SidebarItem{Href: "#"}) {
-					@icons.Flag()
+					@icons.Status()
 					<span>Statuses</span>
 				}
 				@popui.SidebarItem(props.SidebarItem{Href: "#"}) {
 					@icons.Team()
-					<span class="flex-1">Parties</span>
-					@icons.ChevronRight()
+					<span>Parties</span>
 				}
 				@popui.SidebarItem(props.SidebarItem{Href: "#"}) {
 					@icons.Box()
@@ -125,23 +189,19 @@ templ consoleSidebar() {
 					<span>Workflows</span>
 				}
 				@popui.SidebarItem(props.SidebarItem{Href: "#"}) {
-					@icons.History()
+					@icons.Block()
 					<span>Job history</span>
-				}
-			}
-			@popui.SidebarSection(props.SidebarSection{Title: "Configuration"}) {
-				@popui.SidebarItem(props.SidebarItem{Href: "#"}) {
-					@icons.List()
-					<span>Series</span>
-				}
-				@popui.SidebarItem(props.SidebarItem{Href: "#"}) {
-					@icons.Key()
-					<span>API Keys</span>
 				}
 			}
 		}
 		@popui.SidebarFooter() {
+			@consolePopsCounter()
 			@popui.SidebarSection() {
+				@popui.SidebarItem(props.SidebarItem{Href: "#"}) {
+					@icons.Rocket()
+					<span class="flex-1">Go live</span>
+					@consoleProgressTag(33)
+				}
 				@popui.SidebarItem(props.SidebarItem{Href: "#"}) {
 					@icons.Question()
 					<span>Help</span>
@@ -151,48 +211,82 @@ templ consoleSidebar() {
 	}
 }
 
-templ consoleSidebarInvoices() {
-	@icons.Invoice()
-	<span>Invoices</span>
+// consoleSidebarSearch is the sidebar's search field, with its keyboard
+// shortcuts at the end.
+templ consoleSidebarSearch() {
+	<div class="relative w-full [&_svg_*[stroke]]:stroke-[var(--color-icon-inverse-default)]">
+		@popui.Input(props.Input{
+			Type:        "search",
+			Size:        props.InputSizeSmall,
+			Placeholder: "Search",
+			Icon:        icons.Search(),
+			Class:       "w-full pr-14 bg-transparent border-border-inverse text-foreground-inverse placeholder:text-foreground-inverse-secondary",
+			Attributes:  templ.Attributes{"aria-label": "Search"},
+		})
+		<span class="absolute inset-y-0 right-2 flex items-center gap-1 text-xs font-semibold text-foreground-inverse-secondary pointer-events-none" aria-hidden="true">
+			<kbd class="flex size-4 items-center justify-center rounded border border-border-inverse-secondary">/</kbd>
+			<kbd class="flex size-4 items-center justify-center rounded border border-border-inverse-secondary">K</kbd>
+		</span>
+	</div>
 }
 
-// consoleSandboxBanner tells the user they're in a sandbox workspace.
-templ consoleSandboxBanner() {
-	<div class="flex items-center gap-2 px-4 py-1.5 bg-background-success text-foreground-success text-sm">
-		<span class="font-medium">Sandbox</span>
-		@icons.Info()
-		<span class="flex-1 text-center">You're testing in a sandbox — your place to experiment with Invopop functionality.</span>
+// consoleSidebarCountry heads the group of a country's pages: its flag
+// and its name.
+templ consoleSidebarCountry() {
+	<span class="flex size-4 shrink-0 items-center justify-center rounded bg-background">
+		@popui.Image(props.Image{Src: "https://assets.invopop.com/flags/fr.svg", Alt: "", Class: "size-3 rounded-[2px]"})
+	</span>
+	<span class="flex-1">France</span>
+}
+
+// consolePopsCounter shows the workspace's Pops used this period.
+templ consolePopsCounter() {
+	<div class="mb-2 w-full overflow-hidden rounded-xl border border-border-inverse text-foreground-inverse [&_svg]:size-3 [&_svg]:rounded-xs">
+		<div class="flex items-center justify-between gap-2 pl-2 pr-1.5 pt-1.5">
+			<span class="flex items-center gap-1.5 text-base font-medium">
+				@icons.Pops()
+				<span>Pops</span>
+			</span>
+			<span class="font-mono text-base">40<span class="text-foreground-inverse-secondary">/200</span></span>
+		</div>
+		<div class="p-2" role="progressbar" aria-label="Pops used" aria-valuenow="40" aria-valuemin="0" aria-valuemax="200">
+			<div class="flex h-1 gap-0.5">
+				<span class="w-1/5 rounded-full bg-icon-inverse-bold"></span>
+				<span class="flex-1 rounded-full bg-background-selected-inverse"></span>
+			</div>
+		</div>
+		<p class="px-2 pb-1.5 text-sm">Pops reset Jun 9, 2026</p>
 	</div>
+}
+
+// consoleProgressTag is the ring and percentage at the end of the "Go
+// live" item.
+templ consoleProgressTag(percent int) {
+	<span class="inline-flex shrink-0 items-center gap-1 rounded-full bg-background-selected-inverse py-0.5 pl-0.5 pr-1 text-sm font-medium">
+		<svg class="size-4" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+			<circle cx="8" cy="8" r="6" stroke="currentColor" stroke-opacity="0.3" stroke-width="2"></circle>
+			<circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="2" pathLength="100" stroke-dasharray={ consoleRingDash(percent) } transform="rotate(-90 8 8)"></circle>
+		</svg>
+		<span>{ strconv.Itoa(percent) }%</span>
+	</span>
+}
+
+// consoleRingDash draws percent of a ring whose pathLength is 100.
+func consoleRingDash(percent int) string {
+	return strconv.Itoa(percent) + " " + strconv.Itoa(100-percent)
 }
 
 // consoleToolbar holds the list's filters on the left and its view
 // controls on the right.
 templ consoleToolbar() {
-	<div class="flex items-center gap-2 px-4 py-3">
+	<div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
 		@popui.Button(props.Button{Size: props.ButtonSizeSmall}) {
 			@icons.Filter()
 			<span>Filter</span>
 		}
 		@popui.Button(props.Button{
-			Variant:    props.ButtonVariantTransparent,
 			Size:       props.ButtonSizeIcon,
-			Attributes: templ.Attributes{"aria-label": "Search invoices"},
-		}) {
-			@icons.Search()
-		}
-		<span class="flex-1"></span>
-		@popui.Button(props.Button{
-			Variant:    props.ButtonVariantTransparent,
-			Size:       props.ButtonSizeIcon,
-			Attributes: templ.Attributes{"aria-label": "Reload"},
-		}) {
-			@icons.Reload()
-		}
-		@popui.TagStatus(props.TagStatus{Label: "Live", Status: "green", Dot: true})
-		@popui.Button(props.Button{
-			Variant:    props.ButtonVariantTransparent,
-			Size:       props.ButtonSizeIcon,
-			Attributes: templ.Attributes{"aria-label": "Columns"},
+			Attributes: templ.Attributes{"aria-label": "Table settings"},
 		}) {
 			@icons.Sliders()
 		}
@@ -201,25 +295,22 @@ templ consoleToolbar() {
 
 templ consoleInvoiceTable() {
 	@popui.Table(props.Table{
-		ID:        "invoices",
-		Resizable: true,
-		Freezable: true,
+		ID:           "invoices",
+		Resizable:    true,
+		Freezable:    true,
+		StickyHeader: true,
+		RootClass:    "flex-1 min-h-0 overflow-auto",
 		Columns: []props.TableColumn{
 			{Key: "select", Header: consoleSelectAll(), NoMenu: true, Width: 44, MinWidth: 44, Frozen: true},
-			{Key: "series", Title: "Series", Width: 180, MinWidth: 100, Frozen: true},
-			{Key: "code", Title: "Code", Width: 190, MinWidth: 100},
-			{Key: "created", Title: "Created", Width: 170, MinWidth: 140, Sort: props.TableColumnSortDescending,
+			{Key: "invoice", Title: "Invoice", Width: 190, MinWidth: 140, Frozen: true},
+			{Key: "state", Title: "State", Width: 140, MinWidth: 100},
+			{Key: "supplier", Title: "Supplier", Width: 200, MinWidth: 140},
+			{Key: "customer", Title: "Customer", Width: 200, MinWidth: 140},
+			{Key: "total", Title: "Total", Width: 150, MinWidth: 120, Align: props.TableColumnAlignRight},
+			{Key: "created", Title: "Created at", Width: 160, MinWidth: 130, Sort: props.TableColumnSortDescending,
 				SortAscending:  templ.Attributes{"href": "?sort=created"},
 				SortDescending: templ.Attributes{"href": "?sort=-created"},
 			},
-			{Key: "state", Title: "State", Width: 130, MinWidth: 100},
-			{Key: "type", Title: "Type", Width: 130, MinWidth: 100},
-			{Key: "supplier", Title: "Supplier Name", Width: 220, MinWidth: 150},
-			{Key: "supplier_tax_code", Title: "Supplier Tax Code", Width: 170, MinWidth: 120},
-			{Key: "supplier_country", Title: "Supplier Country", Width: 160, MinWidth: 120},
-			{Key: "customer", Title: "Customer Name", Width: 220, MinWidth: 150},
-			{Key: "customer_tax_code", Title: "Customer Tax Code", Width: 170, MinWidth: 120},
-			{Key: "customer_country", Title: "Customer Country", Width: 160, MinWidth: 120},
 			{Key: "actions", NoMenu: true, Width: 56, MinWidth: 56},
 		},
 	}) {
@@ -230,35 +321,26 @@ templ consoleInvoiceTable() {
 						@popui.Checkbox(props.Checkbox{
 							Name:       "selected",
 							Value:      inv.Code,
-							Attributes: templ.Attributes{"aria-label": "Select invoice " + inv.Series + " " + inv.Code},
+							Attributes: templ.Attributes{"aria-label": "Select invoice " + inv.Code},
 						})
 					</td>
-					<td>{ inv.Series }</td>
 					<td>
-						<span class="flex items-center gap-2">
-							<span class="font-mono">{ inv.Code }</span>
+						<span class="flex items-center justify-between gap-2">
+							<span class="truncate font-medium">{ inv.Code }</span>
 							if inv.Signed {
-								<span class="text-icon-default-secondary [&_svg]:size-4">
+								<span class="shrink-0 text-icon-default-secondary [&_svg]:size-4" title="Signed">
 									@icons.Sign()
 								</span>
 							}
 						</span>
 					</td>
-					<td><span class="font-mono">{ inv.Created }</span></td>
 					<td>
-						@popui.TagStatus(props.TagStatus{Label: "Empty", Status: "empty", Dot: true})
+						@popui.TagStatus(props.TagStatus{Label: inv.State, Status: consoleStateColor(inv.State), Dot: true})
 					</td>
-					<td>{ inv.Type }</td>
 					<td>{ inv.Supplier }</td>
-					<td>
-						@consoleTaxCode(inv.SupplierTaxCode)
-					</td>
-					<td>{ inv.SupplierCountry }</td>
 					<td>{ inv.Customer }</td>
-					<td>
-						@consoleTaxCode(inv.CustomerTaxCode)
-					</td>
-					<td>{ inv.CustomerCountry }</td>
+					<td data-numeric data-align="end">{ inv.Total }</td>
+					<td><span class="font-mono">{ inv.Created }</span></td>
 					<td>
 						@popui.Menu(props.Menu{
 							RightAlign: true,
@@ -290,14 +372,6 @@ templ consoleSelectAll() {
 		Name:       "select-all",
 		Attributes: templ.Attributes{"aria-label": "Select all invoices"},
 	})
-}
-
-templ consoleTaxCode(code string) {
-	if code == "" {
-		<span class="text-foreground-default-tertiary">-</span>
-	} else {
-		<span class="font-mono">{ code }</span>
-	}
 }
 
 templ consoleRowMenuTrigger() {

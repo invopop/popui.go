@@ -254,6 +254,9 @@ div[contenteditable='true'] .tag {
   background-position: center;
   background-size: 1.25rem 1.25rem;
 }
+.sidebar-dark .multiselect-arrow {
+  background-image: url("data:image/svg+xml,%3Csvg width='20' height='20' viewBox='0 0 20 20' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Crect x='2' y='2' width='16' height='16' rx='4' fill='white' fill-opacity='0.1'/%3E%3Cpath d='M6.5 8.25004L10 11.75L13.5 8.25' stroke='white' stroke-opacity='0.7' stroke-width='1.1'/%3E%3C/svg%3E");
+}
 .dark .multiselect-arrow {
   background-image: url("data:image/svg+xml,%3Csvg width='20' height='20' viewBox='0 0 20 20' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Crect x='2' y='2' width='16' height='16' rx='4' fill='%2330333B'/%3E%3Cpath d='M6.5 8.25004L10 11.75L13.5 8.25' stroke='%23E6E7EB' stroke-width='1.1'/%3E%3C/svg%3E");
 }
