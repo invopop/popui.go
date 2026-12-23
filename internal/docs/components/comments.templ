@@ -1,0 +1,100 @@
+package components
+
+import (
+	"github.com/invopop/popui.go/internal/docs/examples"
+	"github.com/invopop/popui.go/internal/docs/modules"
+)
+
+templ Comments() {
+	@modules.Example(modules.ExampleProps{
+		Description: "A list of comments, each cut off after two lines with its number of replies. An agent's comment shows the bot icon unless it has an avatar of its own. Resolved comments wait behind a button at the end of the list.",
+		Code:        examples.LoadExample("comments.templ"),
+	}) {
+		@examples.CommentsExample()
+	}
+	@modules.Example(modules.ExampleProps{
+		Title:       "Thread",
+		Description: "With Href or LinkAttributes, the whole comment opens its thread, here in a SidePanel: the comment in full, CommentReplies with the replies, and a form to reply.",
+		Code:        examples.LoadExample("comments_thread.templ"),
+	}) {
+		@examples.CommentsThreadExample()
+	}
+	@modules.Section("API Reference", "api") {
+		@modules.APITable(modules.APITableProps{
+			Title:       "Comments",
+			Description: "A list of Comment children, or with no title, a thread: the first comment followed by CommentReplies.",
+			Items: []modules.APITableItem{
+				{Name: "ID", Type: "string", Default: "", Description: "Unique identifier for the list"},
+				{Name: "Class", Type: "string", Default: "", Description: "Additional CSS classes to merge with the list's styles"},
+				{Name: "Attributes", Type: "templ.Attributes", Default: "", Description: "Additional HTML attributes (data-*, aria-*, etc.)"},
+				{Name: "Title", Type: "string", Default: "", Description: "Heading of the list, such as \"Comments\""},
+			},
+		})
+		@modules.APITable(modules.APITableProps{
+			Title:       "Comment",
+			Description: "One comment: avatar, author, when it was written (kept current), the body as children, and its number of replies.",
+			Items: []modules.APITableItem{
+				{Name: "ID", Type: "string", Default: "", Description: "Unique identifier for the comment"},
+				{Name: "Class", Type: "string", Default: "", Description: "Additional CSS classes to merge with the comment's styles"},
+				{Name: "Attributes", Type: "templ.Attributes", Default: "", Description: "Additional HTML attributes (data-*, aria-*, etc.)"},
+				{Name: "Author", Type: "string", Default: "", Description: "Name of whoever wrote it"},
+				{Name: "Avatar", Type: "props.Avatar", Default: "", Description: "Initials and their color. Without them or an image, initials are taken from Author."},
+				{Name: "AvatarImage", Type: "string", Default: "", Description: "Address of the author's picture"},
+				{Name: "Agent", Type: "bool", Default: "false", Description: "Written by an agent. Without an avatar of its own it shows the bot icon."},
+				{Name: "Time", Type: "time.Time", Default: "", Description: "When it was written, shown as RelativeTime does"},
+				{Name: "Clamp", Type: "int", Default: "0", Description: "Cuts the body off after this many lines, 1 to 6. 0 shows it all."},
+				{Name: "Replies", Type: "int", Default: "0", Description: "Number of replies, shown when there are any"},
+				{Name: "RepliesLabel", Type: "string", Default: "", Description: "Replaces \"1 reply\" or \"N replies\""},
+				{Name: "Resolved", Type: "bool", Default: "false", Description: "Shows the comment muted"},
+				{Name: "Href", Type: "templ.SafeURL", Default: "", Description: "Makes the whole comment a link, such as to its thread"},
+				{Name: "LinkAttributes", Type: "templ.Attributes", Default: "", Description: "Added to the element that makes the comment clickable (hx-get, @click). Without Href, the comment is a button."},
+				{Name: "Selected", Type: "bool", Default: "false", Description: "Highlights the comment whose thread is open"},
+			},
+		})
+		@modules.APITable(modules.APITableProps{
+			Title:       "CommentReplies",
+			Description: "Follows the first comment of a thread with a dashed line saying how many replies there are, then the replies.",
+			Items: []modules.APITableItem{
+				{Name: "ID", Type: "string", Default: "", Description: "Unique identifier for the replies"},
+				{Name: "Class", Type: "string", Default: "", Description: "Additional CSS classes to merge with the replies' styles"},
+				{Name: "Attributes", Type: "templ.Attributes", Default: "", Description: "Additional HTML attributes (data-*, aria-*, etc.)"},
+				{Name: "Count", Type: "int", Default: "0", Description: "Number of replies, shown on the line"},
+				{Name: "Label", Type: "string", Default: "", Description: "Replaces \"1 reply\" or \"N replies\""},
+			},
+		})
+		@modules.APITable(modules.APITableProps{
+			Title:       "CommentsResolved",
+			Description: "Resolved comments, hidden behind a button saying how many there are, which shows them, and then hides them again.",
+			Items: []modules.APITableItem{
+				{Name: "ID", Type: "string", Default: "", Description: "Unique identifier for the group"},
+				{Name: "Class", Type: "string", Default: "", Description: "Additional CSS classes to merge with the group's styles"},
+				{Name: "Attributes", Type: "templ.Attributes", Default: "", Description: "Additional HTML attributes (data-*, aria-*, etc.)"},
+				{Name: "Count", Type: "int", Default: "0", Description: "Number of resolved comments"},
+				{Name: "Label", Type: "string", Default: "", Description: "Replaces \"N resolved\""},
+				{Name: "HideLabel", Type: "string", Default: "", Description: "Replaces \"Hide resolved\""},
+				{Name: "Open", Type: "bool", Default: "false", Description: "Shows the resolved comments from the start"},
+			},
+		})
+	}
+}
+
+templ RelativeTime() {
+	@modules.Example(modules.ExampleProps{
+		Description: "A moment relative to now: \"now\", \"5 minutes ago\", \"yesterday\", or its date when it's a week or more away. popui.js keeps it current, in the page's language and the reader's time zone, and hovering it shows the full date and time.",
+		Code:        examples.LoadExample("relative_time.templ"),
+	}) {
+		@examples.RelativeTimeExample()
+	}
+	@modules.Section("API Reference", "api") {
+		@modules.APITable(modules.APITableProps{
+			Title:       "RelativeTime",
+			Description: "A time element whose text popui.js keeps current.",
+			Items: []modules.APITableItem{
+				{Name: "ID", Type: "string", Default: "", Description: "Unique identifier for the element"},
+				{Name: "Class", Type: "string", Default: "", Description: "Additional CSS classes to merge with the element's styles"},
+				{Name: "Attributes", Type: "templ.Attributes", Default: "", Description: "Additional HTML attributes (data-*, aria-*, etc.)"},
+				{Name: "Time", Type: "time.Time", Default: "", Description: "The moment shown"},
+			},
+		})
+	}
+}

@@ -253,6 +253,41 @@ const CONSOLE_SDK_URL = 'https://cdn.jsdelivr.net/npm/@invopop/console-ui-sdk@0.
     }
   };
 
+  // Describes a date as seen at now in a language, as RelativeTime does on
+  // the server in English: "now", "5 minutes ago", "yesterday", or the date
+  // when it's a week or more away.
+  popui.formatRelativeTime = function (date, now, lang) {
+    now = now || new Date()
+    lang = lang || 'en'
+    const seconds = (date.getTime() - now.getTime()) / 1000
+    const abs = Math.abs(seconds)
+    // Rounded toward zero, as the server's whole units are.
+    const whole = (n) => (seconds < 0 ? -Math.floor(abs / n) : Math.floor(abs / n))
+    const rtf = new Intl.RelativeTimeFormat(lang, { numeric: 'auto' })
+    if (abs < 60) return rtf.format(0, 'second')
+    if (abs < 3600) return rtf.format(whole(60), 'minute')
+    if (abs < 86400) return rtf.format(whole(3600), 'hour')
+    if (abs < 7 * 86400) return rtf.format(whole(86400), 'day')
+    const opts = { month: 'short', day: 'numeric' }
+    if (date.getFullYear() !== now.getFullYear()) opts.year = 'numeric'
+    return new Intl.DateTimeFormat(lang, opts).format(date)
+  };
+
+  // Brings every RelativeTime on the page up to date, with its full date
+  // and time in the reader's time zone as its tooltip.
+  popui.updateRelativeTimes = function () {
+    const lang = document.documentElement.lang || 'en'
+    const now = new Date()
+    const full = new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' })
+    document.querySelectorAll('time[data-relative-time]').forEach((el) => {
+      const date = new Date(el.getAttribute('datetime'))
+      if (isNaN(date)) return
+      const text = popui.formatRelativeTime(date, now, lang)
+      if (el.textContent !== text) el.textContent = text
+      el.title = full.format(date)
+    })
+  };
+
   window.popui = popui;
 
   window.onload = function () {
@@ -461,6 +496,9 @@ const CONSOLE_SDK_URL = 'https://cdn.jsdelivr.net/npm/@invopop/console-ui-sdk@0.
     attachTableResizers()
     initInputClears()
     initISOInputs()
+    // Relative times are kept current while the page is open.
+    popui.updateRelativeTimes()
+    setInterval(popui.updateRelativeTimes, 30000)
   })
 
   // Rewires ButtonCopies, table resizers, input clear buttons and ISO inputs inserted by HTMX content swaps.
@@ -469,6 +507,7 @@ const CONSOLE_SDK_URL = 'https://cdn.jsdelivr.net/npm/@invopop/console-ui-sdk@0.
     attachTableResizers()
     initInputClears()
     initISOInputs()
+    popui.updateRelativeTimes()
   })
 
   // Clears button loading spinners when the page becomes visible again.
