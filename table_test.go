@@ -141,3 +141,33 @@ func TestTableColumnsKeepsPageStyle(t *testing.T) {
 		t.Errorf("got %s", tableTag.FindString(got))
 	}
 }
+
+// TestTableColumnNoMenu checks that a column opted out of its header menu
+// renders its Header as a direct child of the cell, even with Freezable:
+// a select-all Checkbox inside the menu's trigger button would be an
+// interactive element nested in another. The other columns keep theirs.
+func TestTableColumnNoMenu(t *testing.T) {
+	got := renderTable(t, props.Table{
+		Freezable: true,
+		Columns: []props.TableColumn{
+			{Key: "select", Header: Checkbox(props.Checkbox{Name: "all"}), NoMenu: true, Width: 44},
+			{Key: "code", Title: "Code"},
+		},
+	})
+	sel := thElement(got, "select")
+	if !strings.Contains(sel, `type="checkbox"`) {
+		t.Fatalf("select header has no checkbox: %s", sel)
+	}
+	if strings.Contains(sel, `aria-haspopup="menu"`) || strings.Contains(sel, "Freeze column") {
+		t.Errorf("a NoMenu column must have no header menu: %s", sel)
+	}
+	code := thElement(got, "code")
+	if !strings.Contains(code, `aria-haspopup="menu"`) || !strings.Contains(code, "Freeze column") {
+		t.Errorf("the other columns keep their header menu: %s", code)
+	}
+}
+
+// thElement is the whole header cell of the column with the key.
+func thElement(html, key string) string {
+	return regexp.MustCompile(`(?s)<th[^>]*data-key="` + key + `"[^>]*>.*?</th>`).FindString(html)
+}

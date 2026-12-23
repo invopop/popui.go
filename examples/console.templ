@@ -89,7 +89,8 @@ templ Console() {
 				PrevPageURL:        "#",
 				NextPageURL:        "#",
 				LastPageURL:        "#",
-				Class:              "shrink-0 flex-wrap gap-2 h-auto min-h-11 [&>div]:flex-wrap",
+				// Both rows of the controls wrap, so they fit a phone's width.
+				Class: "shrink-0 flex-wrap gap-2 h-auto min-h-11 [&>div]:flex-wrap [&>div>div]:flex-wrap",
 			}) {
 				@popui.ButtonGroup() {
 					@popui.Button(props.Button{
@@ -112,7 +113,9 @@ templ Console() {
 }
 
 templ consoleSidebar() {
-	@popui.Sidebar(props.Sidebar{Title: "Invopop", Variant: props.SidebarVariantDark}) {
+	// The footer's Pops card draws its own frame, so the footer goes without
+	// its top border.
+	@popui.Sidebar(props.Sidebar{Title: "Invopop", Variant: props.SidebarVariantDark, Class: "[&>.SidebarFooter]:border-t-0"}) {
 		@popui.SidebarHeader() {
 			@popui.InvopopLogoSquare()
 			<span class="flex-1">Invopop</span>
@@ -127,22 +130,6 @@ templ consoleSidebar() {
 		}
 		@popui.SidebarContent() {
 			@consoleSidebarSearch()
-			@popui.SidebarSection() {
-				@popui.SidebarGroup(props.SidebarGroup{
-					Header:           consoleSidebarCountry(),
-					HeaderAttributes: templ.Attributes{"href": "#"},
-				}) {
-					@popui.SidebarItem(props.SidebarItem{Href: "#"}) {
-						<span>Directories</span>
-					}
-					@popui.SidebarItem(props.SidebarItem{Href: "#"}) {
-						<span>Reporting</span>
-					}
-					@popui.SidebarItem(props.SidebarItem{Href: "#"}) {
-						<span>Parties</span>
-					}
-				}
-			}
 			@popui.SidebarSection(props.SidebarSection{Title: "Apps"}) {
 				@popui.SidebarItem(props.SidebarItem{Href: "#"}) {
 					@popui.Avatar(props.Avatar{Initial: "C", Class: "!size-4 rounded"})
@@ -214,7 +201,9 @@ templ consoleSidebar() {
 // consoleSidebarSearch is the sidebar's search field, with its keyboard
 // shortcuts at the end.
 templ consoleSidebarSearch() {
-	<div class="relative w-full [&_svg_*[stroke]]:stroke-[var(--color-icon-inverse-default)]">
+	// The shortcut hint gives way to the field's clear button once there is
+	// text to clear.
+	<div class="relative w-full [&_svg_*[stroke]]:stroke-[var(--color-icon-inverse-default)] [&:has(input:not(:placeholder-shown))_[data-hint]]:hidden">
 		@popui.Input(props.Input{
 			Type:        "search",
 			Size:        props.InputSizeSmall,
@@ -223,20 +212,11 @@ templ consoleSidebarSearch() {
 			Class:       "w-full pr-14 bg-transparent border-border-inverse text-foreground-inverse placeholder:text-foreground-inverse-secondary",
 			Attributes:  templ.Attributes{"aria-label": "Search"},
 		})
-		<span class="absolute inset-y-0 right-2 flex items-center gap-1 text-xs font-semibold text-foreground-inverse-secondary pointer-events-none" aria-hidden="true">
+		<span data-hint class="absolute inset-y-0 right-2 flex items-center gap-1 text-xs font-semibold text-foreground-inverse-secondary pointer-events-none" aria-hidden="true">
 			<kbd class="flex size-4 items-center justify-center rounded border border-border-inverse-secondary">/</kbd>
 			<kbd class="flex size-4 items-center justify-center rounded border border-border-inverse-secondary">K</kbd>
 		</span>
 	</div>
-}
-
-// consoleSidebarCountry heads the group of a country's pages: its flag
-// and its name.
-templ consoleSidebarCountry() {
-	<span class="flex size-4 shrink-0 items-center justify-center rounded bg-background">
-		@popui.Image(props.Image{Src: "https://assets.invopop.com/flags/fr.svg", Alt: "", Class: "size-3 rounded-[2px]"})
-	</span>
-	<span class="flex-1">France</span>
 }
 
 // consolePopsCounter shows the workspace's Pops used this period.
