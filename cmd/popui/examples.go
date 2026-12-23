@@ -24,6 +24,7 @@ type exampleRoute struct {
 var exampleRoutes = []exampleRoute{
 	{"/examples/admin", examples.Admin()},
 	{"/examples/app", examples.App()},
+	{"/examples/comments", examples.Comments()},
 	{"/examples/console", examples.Console()},
 	{"/examples/prose", examples.Prose()},
 	{"/examples/stress", examples.Stress()},

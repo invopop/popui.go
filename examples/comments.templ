@@ -1,0 +1,291 @@
+package examples
+
+import (
+	"strconv"
+	"time"
+
+	"github.com/invopop/icons"
+	"github.com/invopop/popui.go"
+	"github.com/invopop/popui.go/props"
+)
+
+// commentThread is one of the example's comments with its replies.
+type commentThread struct {
+	Author      string
+	AvatarImage string
+	Agent       bool
+	Ago         time.Duration
+	Body        string
+	Replies     []commentReply
+	Resolved    bool
+}
+
+type commentReply struct {
+	Author string
+	Agent  bool
+	After  time.Duration
+	Body   string
+}
+
+// commentThreads are the comments on the example's invoice, newest
+// first, the resolved one last.
+var commentThreads = []commentThread{
+	{
+		Author:      "Sam Lown",
+		AvatarImage: "https://i.pravatar.cc/150?img=12",
+		Ago:         time.Hour,
+		Body:        "The supplier's address is out of date: the office moved to Calle Pradillo 42 in March, so the PDF still shows the old one.",
+		Replies: []commentReply{
+			{Author: "Laura Pérez", After: 20 * time.Minute, Body: "The party in the silo has the new address. This invoice was built before it changed."},
+			{Author: "Sam Lown", After: 35 * time.Minute, Body: "Then a new version from the current party should fix it. I'll replicate it."},
+		},
+	},
+	{
+		Author: "Agent",
+		Agent:  true,
+		Ago:    3 * time.Hour,
+		Body:   "The customer's tax ID 12345678Z is a person's NIF, not a company's. Either tag the invoice as simplified or replace it with the company's CIF before sending it to the AEAT.",
+		Replies: []commentReply{
+			{Author: "Laura Pérez", After: 50 * time.Minute, Body: "It's a sole trader, so the NIF is right. Keeping it as a standard invoice."},
+		},
+	},
+	{
+		Author: "Laura Pérez",
+		Ago:    26 * time.Hour,
+		Body:   "Payment in two instalments, Apr 15 and May 15, after the 1,500.00 advance, as agreed with the customer.",
+	},
+	{
+		Author:   "Juan Moliner",
+		Ago:      12 * 24 * time.Hour,
+		Body:     "Why is the financial service at 0% when the development lines are at 21%?",
+		Resolved: true,
+		Replies: []commentReply{
+			{Author: "Sam Lown", After: 2 * time.Hour, Body: "Financial services are VAT exempt in Spain (article 20.1.18 LIVA). The exemption code is on the line."},
+		},
+	},
+}
+
+// threadID names the side panel that shows a comment's thread.
+func threadID(i int) string {
+	return "comment-thread-" + strconv.Itoa(i+1)
+}
+
+// openSidePanel is the click handler that opens the side panel with the
+// given ID.
+func openSidePanel(id string) templ.Attributes {
+	return templ.Attributes{
+		"@click": "window.dispatchEvent(new CustomEvent('popui-sidepanel-open', {detail: '" + id + "'}))",
+	}
+}
+
+// openCommentsPanel is the click handler of the header's Comments
+// button: it opens the docked list from the lg breakpoint, where it is
+// shown, and the list over the page below it.
+func openCommentsPanel() templ.Attributes {
+	return templ.Attributes{
+		"@click": "window.dispatchEvent(new CustomEvent('popui-sidepanel-open', {detail: window.matchMedia('(min-width: 1024px)').matches ? 'comments' : 'comments-over'}))",
+	}
+}
+
+// Comments is an invoice with its comments beside it: the list in a
+// docked side panel, each comment opening its thread, with its replies
+// and a form to reply, in a side panel over the page. Resolved comments
+// wait behind a button at the end of the list.
+//
+// From the lg breakpoint the list is docked beside the invoice, and the
+// header's Comments button brings it back once closed; below it, the
+// button opens the same list over the page.
+templ Comments() {
+	@popui.App(props.App{Title: "Invopop - Comments", FillViewport: true}) {
+		// The header is an Alpine scope, so its Comments button's @click
+		// runs.
+		@popui.Header(props.Header{
+			Data: "{}",
+			Breadcrumbs: []props.Breadcrumb{
+				{Label: "Invoices", Href: "#"},
+				{Label: "SAMPLE-004"},
+			},
+		}) {
+			@popui.Button(props.Button{Attributes: openCommentsPanel()}) {
+				@icons.Note()
+				<span>Comments</span>
+				<span class="text-foreground-default-secondary">{ strconv.Itoa(len(commentThreads) - 1) }</span>
+			}
+			@popui.Button(props.Button{Variant: props.ButtonVariantPrimary}) {
+				@icons.Workflow()
+				<span class="max-sm:sr-only">Select workflow</span>
+			}
+		}
+		@popui.Main(props.Main{Class: "flex-row justify-start gap-0 min-h-0 overflow-hidden"}) {
+			<div class="flex min-w-0 flex-1 flex-col overflow-auto">
+				@popui.Article() {
+					@commentsInvoice()
+				}
+			</div>
+			@popui.SidePanel(props.SidePanel{ID: "comments", Docked: true, Open: true, Class: "max-lg:hidden"}) {
+				@popui.SidePanelHeader(props.SidePanelHeader{SidePanelID: "comments", Title: "Comments"})
+				@commentsList()
+			}
+		}
+		// Over the page, the panels keep to the viewport on a phone.
+		@popui.SidePanel(props.SidePanel{ID: "comments-over", Class: "lg:hidden max-w-full"}) {
+			@popui.SidePanelHeader(props.SidePanelHeader{SidePanelID: "comments-over", Title: "Comments"})
+			@commentsList()
+		}
+		for i, t := range commentThreads {
+			@commentThreadPanel(i, t)
+		}
+	}
+}
+
+// commentsInvoice is the document the comments are about.
+templ commentsInvoice() {
+	<div class="flex items-center gap-3">
+		@popui.Title() {
+			SAMPLE-004
+		}
+		@popui.TagStatus(props.TagStatus{Label: "Draft", Status: "orange", Dot: true})
+	</div>
+	@popui.Card() {
+		@popui.CardContent() {
+			@popui.Details() {
+				@popui.Detail(props.Detail{Label: "Supplier", Value: "Invopop S.L.", Inline: true})
+				@popui.Detail(props.Detail{Label: "Customer", Value: "Sample Consumer", Inline: true})
+				@popui.Detail(props.Detail{Label: "Issue date", Value: "2024-11-13", Inline: true, Mono: true})
+				@popui.Detail(props.Detail{Label: "Currency", Value: "EUR", Inline: true})
+				@popui.Detail(props.Detail{Label: "Payment", Value: "Credit transfer, 30 days", Inline: true})
+			}
+		}
+	}
+	@popui.Table(props.Table{Variant: "card"}) {
+			<thead>
+				<tr>
+					<th>Item</th>
+					<th data-numeric data-align="end">Quantity</th>
+					<th data-numeric data-align="end">Price</th>
+					<th data-numeric data-align="end">VAT</th>
+					<th data-numeric data-align="end">Total</th>
+				</tr>
+			</thead>
+			<tbody>
+				<tr>
+					<td>Development services</td>
+					<td data-numeric data-align="end">20</td>
+					<td data-numeric data-align="end">90.00</td>
+					<td data-numeric data-align="end">21%</td>
+					<td data-numeric data-align="end">1,800.00</td>
+				</tr>
+				<tr>
+					<td>Financial service</td>
+					<td data-numeric data-align="end">1</td>
+					<td data-numeric data-align="end">250.00</td>
+					<td data-numeric data-align="end">Exempt</td>
+					<td data-numeric data-align="end">250.00</td>
+				</tr>
+			</tbody>
+	}
+	@popui.Stats(props.Stats{Align: "end"}) {
+		@popui.Stat(props.Stat{Label: "Total", Value: "2,428.00 EUR", Size: "lg"})
+		@popui.Stat(props.Stat{Label: "Subtotal", Value: "2,050.00 EUR"})
+		@popui.Stat(props.Stat{Label: "VAT", Value: "378.00 EUR"})
+	}
+}
+
+// commentsList is the invoice's comments, each opening its thread, with
+// the resolved ones at the end and a form to add one.
+templ commentsList() {
+	{{ resolved := 0 }}
+	for _, t := range commentThreads {
+		if t.Resolved {
+			{{ resolved++ }}
+		}
+	}
+	<div class="flex min-h-0 flex-1 flex-col">
+		<div class="min-h-0 flex-1 overflow-y-auto p-4">
+			@popui.Comments() {
+				for i, t := range commentThreads {
+					if !t.Resolved {
+						@commentItem(i, t)
+					}
+				}
+				@popui.CommentsResolved(props.CommentsResolved{Count: resolved}) {
+					for i, t := range commentThreads {
+						if t.Resolved {
+							@commentItem(i, t)
+						}
+					}
+				}
+			}
+		</div>
+		@popui.Form(props.Form{Class: "flex flex-col gap-2 border-t border-border p-4", Attributes: templ.Attributes{"onsubmit": "event.preventDefault()"}}) {
+			@popui.Textarea(props.Textarea{Name: "comment", Placeholder: "Add a comment...", Rows: 2})
+			@popui.ButtonGroup(props.ButtonGroup{Align: props.ButtonGroupAlignRight}) {
+				@popui.Button(props.Button{Variant: props.ButtonVariantPrimary, Size: props.ButtonSizeSmall, Type: "submit"}) {
+					Comment
+				}
+			}
+		}
+	</div>
+}
+
+// commentItem is a comment in the list, cut to two lines, that opens
+// its thread.
+templ commentItem(i int, t commentThread) {
+	@popui.Comment(props.Comment{
+		Author:         t.Author,
+		AvatarImage:    t.AvatarImage,
+		Agent:          t.Agent,
+		Time:           time.Now().Add(-t.Ago),
+		Clamp:          2,
+		Replies:        len(t.Replies),
+		Resolved:       t.Resolved,
+		LinkAttributes: openSidePanel(threadID(i)),
+	}) {
+		{ t.Body }
+	}
+}
+
+// commentThreadPanel is a comment's thread in a side panel over the
+// page: the comment in full, its replies, and a form to reply.
+templ commentThreadPanel(i int, t commentThread) {
+	{{ written := time.Now().Add(-t.Ago) }}
+	@popui.SidePanel(props.SidePanel{ID: threadID(i), Class: "max-w-full"}) {
+		@popui.SidePanelHeader(props.SidePanelHeader{SidePanelID: threadID(i), Title: t.Body}) {
+			if t.Resolved {
+				@popui.Button(props.Button{}) {
+					@icons.Reload()
+					<span>Reopen</span>
+				}
+			} else {
+				@popui.Button(props.Button{Class: "[&_svg]:text-icon-success"}) {
+					@icons.Success()
+					<span>Resolve</span>
+				}
+			}
+		}
+		<div class="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4">
+			@popui.Comments() {
+				@popui.Comment(props.Comment{Author: t.Author, AvatarImage: t.AvatarImage, Agent: t.Agent, Time: written, Resolved: t.Resolved}) {
+					{ t.Body }
+				}
+				if len(t.Replies) > 0 {
+					@popui.CommentReplies(props.CommentReplies{Count: len(t.Replies)}) {
+						for _, r := range t.Replies {
+							@popui.Comment(props.Comment{Author: r.Author, Agent: r.Agent, Time: written.Add(r.After)}) {
+								{ r.Body }
+							}
+						}
+					}
+				}
+			}
+			@popui.Form(props.Form{Class: "flex flex-col gap-2", Attributes: templ.Attributes{"onsubmit": "event.preventDefault()"}}) {
+				@popui.Textarea(props.Textarea{Name: "reply", Placeholder: "Reply...", Rows: 3})
+				@popui.ButtonGroup(props.ButtonGroup{Align: props.ButtonGroupAlignRight}) {
+					@popui.Button(props.Button{Variant: props.ButtonVariantPrimary, Size: props.ButtonSizeSmall, Type: "submit"}) {
+						Reply
+					}
+				}
+			}
+		</div>
+	}
+}
