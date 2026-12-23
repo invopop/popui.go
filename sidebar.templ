@@ -131,14 +131,14 @@ templ SidebarGroup(opts ...props.SidebarGroup) {
 				@p.HeaderMenu
 			}
 		} else if len(p.HeaderAttributes) > 0 {
-			<a class="cursor-pointer" { p.HeaderAttributes... }>
+			<a class={ tailwind.Merge("cursor-pointer", classes.If(p.Selected, "bg-background-default-secondary")) } { p.HeaderAttributes... }>
 				@sidebarGroupHeader(p)
 				@sidebarGroupHandle()
 			</a>
 		} else {
 			// Mirrors the section's link styling minus the hover state, so
 			// static and interactive headers line up.
-			<div class="w-full flex py-1.5 px-2 items-center gap-1.5 text-foreground font-sans text-base font-medium">
+			<div class={ tailwind.Merge("w-full flex py-1.5 px-2 items-center gap-1.5 rounded-lg text-foreground font-sans text-base font-medium", classes.If(p.Selected, "bg-background-default-secondary")) }>
 				@sidebarGroupHeader(p)
 			</div>
 		}
@@ -155,7 +155,7 @@ templ SidebarGroup(opts ...props.SidebarGroup) {
 // sidebarGroupMenuRow styles the header explicitly rather than through the
 // section's `a` cascade, because a Menu trigger renders inside a <button>.
 templ sidebarGroupMenuRow(p props.SidebarGroup) {
-	<div class="w-full flex py-1.5 px-2 items-center gap-1.5 rounded-lg text-left text-foreground font-sans text-base font-medium hover:bg-background-default-secondary [&>span]:truncate">
+	<div class={ tailwind.Merge("w-full flex py-1.5 px-2 items-center gap-1.5 rounded-lg text-left text-foreground font-sans text-base font-medium hover:bg-background-default-secondary [&>span]:truncate", classes.If(p.Selected, "bg-background-default-secondary")) }>
 		@sidebarGroupHeader(p)
 		@sidebarGroupHandle()
 	</div>

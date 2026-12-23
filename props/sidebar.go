@@ -40,6 +40,9 @@ type SidebarGroup struct {
 	Attributes templ.Attributes
 	// Label is the header row's text.
 	Label string
+	// Selected highlights the header row as the current page, as
+	// SidebarItem's Selected does.
+	Selected bool
 	// Header replaces Label with arbitrary content (an Avatar and a name,
 	// say) when set.
 	Header templ.Component
