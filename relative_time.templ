@@ -1,0 +1,71 @@
+package popui
+
+import (
+	"strconv"
+	"time"
+
+	"github.com/invopop/popui.go/props"
+	"github.com/invopop/popui.go/tailwind"
+)
+
+// RelativeTime shows a moment relative to now: "now", "5 minutes ago",
+// "yesterday", or its date when it's a week or more away. Hovering it shows
+// the full date and time. popui.js keeps the text current while the page is
+// open, in the page's language (the html element's lang, or English) and
+// the reader's time zone.
+templ RelativeTime(opts ...props.RelativeTime) {
+	{{ p := props.First(opts) }}
+	<time
+		data-relative-time
+		if p.ID != "" {
+			id={ p.ID }
+		}
+		datetime={ p.Time.Format(time.RFC3339) }
+		title={ p.Time.Format("Jan 2, 2006, 3:04 PM") }
+		class={ tailwind.Merge("whitespace-nowrap", p.Class) }
+		{ p.Attributes... }
+	>
+		{ relativeTimeText(p.Time, time.Now()) }
+	</time>
+}
+
+// relativeTimeText describes t as seen at now, in English, as
+// popui.formatRelativeTime in popui.js does in the page's language.
+func relativeTimeText(t, now time.Time) string {
+	d := now.Sub(t)
+	future := d < 0
+	if future {
+		d = -d
+	}
+	var n int
+	var unit string
+	switch {
+	case d < time.Minute:
+		return "now"
+	case d < time.Hour:
+		n, unit = int(d/time.Minute), "minute"
+	case d < 24*time.Hour:
+		n, unit = int(d/time.Hour), "hour"
+	case d < 7*24*time.Hour:
+		n, unit = int(d/(24*time.Hour)), "day"
+		if n == 1 {
+			if future {
+				return "tomorrow"
+			}
+			return "yesterday"
+		}
+	default:
+		if t.Year() == now.Year() {
+			return t.Format("Jan 2")
+		}
+		return t.Format("Jan 2, 2006")
+	}
+	s := strconv.Itoa(n) + " " + unit
+	if n != 1 {
+		s += "s"
+	}
+	if future {
+		return "in " + s
+	}
+	return s + " ago"
+}
