@@ -27,8 +27,8 @@ func invoiceColumns() []props.TableColumn {
 	return []props.TableColumn{
 		{Key: "series", Title: "Series", Width: 90, MinWidth: 60},
 		{Key: "code", Title: "Code", Width: 180, Frozen: true, Sort: "asc",
-			SortAscending:  templ.Attributes{"hx-get": "/?sort=code"},
-			SortDescending: templ.Attributes{"hx-get": "/?sort=code&desc"}},
+			SortAscending:  templ.Attributes{hxGet: "/?sort=code"},
+			SortDescending: templ.Attributes{hxGet: "/?sort=code&desc"}},
 		{Key: "supplier", Title: "Supplier"},
 		{Key: "total", Title: "Total", Align: props.TableColumnAlignRight},
 	}

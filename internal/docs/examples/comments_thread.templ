@@ -1,0 +1,64 @@
+package examples
+
+import (
+	"time"
+
+	"github.com/invopop/icons"
+	"github.com/invopop/popui.go"
+	"github.com/invopop/popui.go/props"
+)
+
+// Opening a comment shows its thread in a side panel. An app would load the
+// thread with hx-get in LinkAttributes and open the panel after the swap.
+templ CommentsThreadExample() {
+	{{ opened := time.Now().AddDate(0, 0, -9) }}
+	<div class="w-full max-w-sm">
+		@popui.Comments(props.Comments{Title: "Comments"}) {
+			@popui.Comment(props.Comment{
+				Author:  "Marc Dubois",
+				Time:    opened,
+				Clamp:   2,
+				Replies: 2,
+				LinkAttributes: templ.Attributes{
+					"@click": "window.dispatchEvent(new CustomEvent('popui-sidepanel-open', {detail: 'comment-thread'}))",
+				},
+			}) {
+				Payment in two instalments, Apr 15 and May 15, after the 1,500.00 advance, as agreed with the customer.
+			}
+		}
+	</div>
+	@popui.SidePanel(props.SidePanel{ID: "comment-thread"}) {
+		@popui.SidePanelHeader(props.SidePanelHeader{
+			SidePanelID: "comment-thread",
+			Title:       "Payment in two instalments, Apr 15 and May 15, after the 1,500.00 advance, as agreed with the customer.",
+		}) {
+			@popui.Button(props.Button{Class: "[&_svg]:text-icon-success"}) {
+				@icons.Success()
+				<span>Resolve</span>
+			}
+		}
+		<div class="flex flex-col gap-5 p-4 overflow-y-auto">
+			@popui.Comments() {
+				@popui.Comment(props.Comment{Author: "Marc Dubois", Time: opened}) {
+					Payment in two instalments, Apr 15 and May 15, after the 1,500.00 advance, as agreed with the customer.
+				}
+				@popui.CommentReplies(props.CommentReplies{Count: 2}) {
+					@popui.Comment(props.Comment{Author: "Laura Pérez", Time: opened.Add(2 * time.Hour)}) {
+						Is it in the contract? The default for this customer is one payment at 30 days.
+					}
+					@popui.Comment(props.Comment{Author: "Marc Dubois", Time: opened.Add(3 * time.Hour)}) {
+						Yes, contract CTR-2025-118. I'll update the default.
+					}
+				}
+			}
+			@popui.Form(props.Form{Class: "flex flex-col gap-2", Attributes: templ.Attributes{"onsubmit": "event.preventDefault()"}}) {
+				@popui.Textarea(props.Textarea{Name: "reply", Placeholder: "Reply...", Rows: 3})
+				@popui.ButtonGroup(props.ButtonGroup{Align: props.ButtonGroupAlignRight}) {
+					@popui.Button(props.Button{Variant: props.ButtonVariantPrimary, Size: props.ButtonSizeSmall, Type: "submit"}) {
+						Reply
+					}
+				}
+			}
+		</div>
+	}
+}

@@ -131,18 +131,18 @@ func (b *panelBuilder) livePath(path string) (string, bool, error) {
 	if len(b.loops) > 0 {
 		root, _, _ := strings.Cut(path, ".")
 		if root == loopItem || root == loopIndex {
-			return alpinePath(path), true, nil
+			return b.readPath(path), true, nil
 		}
 	}
 	if b.data == nil {
 		return "", false, errors.New("panel data must be set")
 	}
 	if !b.opts.Trusted {
-		if _, err := lookup(b.data, path); err != nil {
+		if _, err := b.lookup(path); err != nil {
 			return "", false, err
 		}
 	}
-	return alpinePath(path), false, nil
+	return b.readPath(path), false, nil
 }
 
 // each renders the node once for every item of the list at its "each" path.
@@ -151,16 +151,22 @@ func (b *panelBuilder) each(n *Node) (templ.Component, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%s each: %w", n.Component, err)
 	}
-	if v, err := lookup(b.data, n.Each); err == nil && v != nil {
+	if v, err := b.lookup(n.Each); err == nil && v != nil {
 		if _, ok := v.([]any); !ok {
 			return nil, fmt.Errorf("%s each: %q is not a list", n.Component, n.Each)
 		}
 	}
+	computed := b.isComputed(n.Each) || b.itemPath(n.Each) && b.inComputedLoop()
+	if computed {
+		list = "(" + list + " ?? [])" // a computed list may be null
+	}
 	item := *n
 	item.Each = ""
 	b.loops = append(b.loops, list)
+	b.computedLoops = append(b.computedLoops, computed)
 	c, err := b.element(&item)
 	b.loops = b.loops[:len(b.loops)-1]
+	b.computedLoops = b.computedLoops[:len(b.computedLoops)-1]
 	if err != nil {
 		return nil, err
 	}

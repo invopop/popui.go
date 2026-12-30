@@ -113,6 +113,16 @@ func render() ([]byte, error) {
 	if p, ok := docDef.Properties.Get("init"); ok {
 		docDef.Properties.Set("init", &jsonschema.Schema{Ref: "#/$defs/Handler", Description: p.Description})
 	}
+	// Computed values are named like data, and hold expressions.
+	if p, ok := docDef.Properties.Get("computed"); ok {
+		reserved := []any{"item", "index"}
+		for _, n := range jsonui.ReservedNames() {
+			reserved = append(reserved, n)
+		}
+		p.MaxProperties = new(uint64(jsonui.MaxComputed))
+		p.PropertyNames = &jsonschema.Schema{Pattern: `^[A-Za-z_][\w$]*$`, Not: &jsonschema.Schema{Enum: reserved}}
+		p.AdditionalProperties = &jsonschema.Schema{Type: typeString, MinLength: new(uint64(1)), Description: "An expression, e.g. find(agents, 'id', config.agent).label"}
+	}
 	delete(defs, "Node") // replaced by the per-component definitions below
 
 	children := &jsonschema.Schema{
@@ -229,11 +239,11 @@ var builtinActions = []struct {
 	params     []param
 }{
 	{"alert", "Show a browser alert.", []param{
-		{"message", &jsonschema.Schema{Type: typeString, Description: "Text to show; {{path}} placeholders are replaced with data values."}},
+		{"message", &jsonschema.Schema{Type: typeString, Description: "Text to show; {{...}} placeholders are replaced with data values or expressions, e.g. {{customer.name}} or {{count(lines)}}."}},
 	}},
 	{"set", "Set a data path to a value.", []param{
 		{"path", &jsonschema.Schema{Type: typeString, Description: "Data path to change, e.g. \"customer.name\"."}},
-		{"value", &jsonschema.Schema{Description: "New value; strings may use {{path}} placeholders."}},
+		{"value", &jsonschema.Schema{Description: "New value; strings may use {{...}} placeholders of data paths or expressions."}},
 	}},
 	{"reset", "Restore the panel data to its initial values, and clear its errors.", nil},
 	{"validate", "Validate the panel data against the schemas it was rendered with, showing every error, and stop the actions after it while there are errors or validation can't run.", []param{

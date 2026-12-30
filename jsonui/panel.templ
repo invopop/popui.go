@@ -9,14 +9,18 @@ import (
 // the panel data as its x-data, and init as its x-init when set.
 // `display: contents` keeps the wrapper out of the layout. Panels with
 // fields have jsonui.js track their errors, validating the data against
-// schemas when there are any.
-templ panelRoot(xdata, init string, errors bool, schemas string) {
+// schemas when there are any, and panels with computed values have it
+// define them from their expression trees.
+templ panelRoot(xdata, init string, errors bool, schemas, computed string) {
 	<div
 		data-popui-panel
 		class="contents"
 		x-data={ xdata }
 		if init != "" {
 			x-init={ init }
+		}
+		if computed != "" {
+			x-jsonui-computed={ computed }
 		}
 		if errors {
 			x-jsonui-errors={ schemas }

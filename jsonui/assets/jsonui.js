@@ -7,8 +7,13 @@
 //   popui.actions.register("save", ({ params, data, event, el }) => { ... });
 //
 // String params may reference the panel data with {{path}} placeholders,
-// e.g. "Hello {{customer.name}}", resolved when the action runs. Two params
-// work with every action:
+// e.g. "Hello {{customer.name}}", resolved when the action runs. Placeholders
+// with expressions, such as "{{find(agents, 'id', config.agent).label}}",
+// are parsed in Go when the panel is built and arrive here as templates of
+// expression trees, {"$template": [...]}, which evaluate below with the
+// rules of the Go package jsonui/expr; nothing here parses panel source.
+// A panel's "computed" values are expressions too, read like data.
+// Two params work with every action:
 //
 //   into: data path to store the action's result in (skipped when the
 //         action returns undefined, e.g. a cancelled file picker);
@@ -37,7 +42,9 @@
   // Paths only follow the data's own properties: through inherited ones
   // such as "toString" or "__proto__" they would reach objects shared with
   // the host page, like Object.prototype.
-  const own = (v, k) => v != null && typeof v === "object" && Object.hasOwn(v, k);
+  // "in" comes first so Alpine's reactive proxies track a member that isn't
+  // there yet, and anything reading it runs again once it's added.
+  const own = (v, k) => v != null && typeof v === "object" && k in v && Object.hasOwn(v, k);
 
   const get = (obj, path) => path.split(".").reduce((v, k) => (own(v, k) ? v[k] : undefined), obj);
 
@@ -68,8 +75,175 @@
     set(data, path, n > 0);
   };
 
-  // interpolate replaces {{path}} placeholders in strings, recursively.
+  // Expressions, as trees built by the Go package jsonui/expr. Each node is
+  // a list of an operation and its operands; evaluate follows the rules of
+  // expr.Eval exactly, and both are tested against jsonui/expr/testdata.
+  // Operations on values of the wrong type give null rather than failing.
+  const isNum = (v) => typeof v === "number";
+  const isStr = (v) => typeof v === "string";
+  // Lists and objects are written as JSON with their members sorted, as Go
+  // writes them, so they show the same before and after Alpine starts.
+  const canonical = (v) => {
+    if (v == null) return "null";
+    if (Array.isArray(v)) return "[" + v.map(canonical).join(",") + "]";
+    if (typeof v === "object") return "{" + Object.keys(v).sort().map((k) => JSON.stringify(k) + ":" + canonical(v[k])).join(",") + "}";
+    return JSON.stringify(v);
+  };
+  const display = (v) => (v == null ? "" : typeof v === "object" ? canonical(v) : String(v));
+  // Results JSON can't hold, such as 1e308 * 10, are null.
+  const finite = (n) => (Number.isFinite(n) ? n : null);
+  // Values read from the data are null where missing, as are numbers Go
+  // couldn't read either, such as 1e400.
+  const read = (v) => (v === undefined || (isNum(v) && !Number.isFinite(v)) ? null : v);
+  // Strings an expression builds are null past maxString characters, as
+  // expr.MaxString says, so values building on each other can't exhaust
+  // memory.
+  const maxString = 1 << 16;
+  const built = (s) => (s.length <= maxString ? s : null);
+  const truthy = (v) => Boolean(v);
+  const index = /^(0|[1-9]\d*)$/;
+  const member = (obj, key) => {
+    if (isNum(key)) key = String(key);
+    if (!isStr(key) || unsafeKeys.has(key)) return null;
+    if (Array.isArray(obj)) {
+      if (key === "length") return obj.length;
+      return index.test(key) && Number(key) < obj.length && own(obj, key) ? read(obj[key]) : null;
+    }
+    return own(obj, key) ? read(obj[key]) : null;
+  };
+  const equal = (a, b) => (a == null ? b == null : typeof a === "object" ? false : a === b);
+  const itemField = (item, path) => path.split(".").reduce(member, item);
+  const list = (f) => (args) => (Array.isArray(args[0]) && isStr(args[1]) ? f(...args) : null);
+  const str = (f) => ([s]) => (isStr(s) ? f(s) : null);
+  const numberText = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
+  const functions = {
+    find: list((l, f, v) => l.find((item) => equal(itemField(item, f), v)) ?? null),
+    filter: list((l, f, v) => l.filter((item) => equal(itemField(item, f), v))),
+    map: list((l, f) => l.map((item) => itemField(item, f))),
+    count: ([v]) => (Array.isArray(v) || isStr(v) ? v.length : v != null && typeof v === "object" ? Object.keys(v).length : null),
+    join: ([l, sep = ", "]) => {
+      if (!Array.isArray(l) || !isStr(sep)) return null;
+      let n = sep.length * Math.max(l.length - 1, 0);
+      const parts = [];
+      for (const item of l) {
+        const s = display(item);
+        if ((n += s.length) > maxString) return null;
+        parts.push(s);
+      }
+      return parts.join(sep);
+    },
+    contains: ([v, x]) => (Array.isArray(v) ? v.some((item) => equal(item, x)) : isStr(v) ? (isStr(x) ? v.includes(x) : null) : null),
+    lower: str((s) => built(s.toLowerCase())),
+    upper: str((s) => built(s.toUpperCase())),
+    trim: str((s) => s.trim()),
+    string: ([v]) => built(display(v)),
+    number: ([v]) => {
+      if (isNum(v)) return v;
+      if (!isStr(v) || !numberText.test(v.trim())) return null;
+      const n = Number(v.trim());
+      return Number.isFinite(n) ? n : null;
+    },
+  };
+  const arithmetic = {
+    "-": (a, b) => finite(a - b),
+    "*": (a, b) => finite(a * b),
+    "/": (a, b) => (b === 0 ? null : finite(a / b)),
+    "%": (a, b) => (b === 0 ? null : finite(a % b)),
+  };
+  const compare = { "<": (a, b) => a < b, "<=": (a, b) => a <= b, ">": (a, b) => a > b, ">=": (a, b) => a >= b };
+  const evaluate = (node, data) => {
+    const [op, ...args] = node;
+    const ev = (n) => evaluate(n, data);
+    switch (op) {
+      case "v":
+        return args[0];
+      case "var":
+        return unsafeKeys.has(args[0]) ? null : own(data, args[0]) ? read(data[args[0]]) : null;
+      case "get":
+        return member(ev(args[0]), ev(args[1]));
+      case "call": {
+        const fn = Object.hasOwn(functions, args[0]) ? functions[args[0]] : null;
+        if (!fn) throw new Error(`[jsonui] unknown function "${args[0]}"`);
+        return fn(args.slice(1).map(ev));
+      }
+      case "!":
+        return !truthy(ev(args[0]));
+      case "neg": {
+        const v = ev(args[0]);
+        return isNum(v) ? -v : null;
+      }
+      case "?:":
+        return truthy(ev(args[0])) ? ev(args[1]) : ev(args[2]);
+      case "&&":
+        return truthy(ev(args[0])) && truthy(ev(args[1]));
+      case "||":
+        return truthy(ev(args[0])) || truthy(ev(args[1]));
+      case "??":
+        return ev(args[0]) ?? ev(args[1]);
+    }
+    const a = ev(args[0]);
+    const b = ev(args[1]);
+    switch (op) {
+      case "==":
+        return equal(a, b);
+      case "!=":
+        return !equal(a, b);
+      case "+":
+        if (isNum(a) && isNum(b)) return finite(a + b);
+        if (!isStr(a) && !isStr(b)) return null;
+        const x = display(a);
+        const y = display(b);
+        return x.length + y.length <= maxString ? x + y : null;
+    }
+    if (op in compare) return (isNum(a) && isNum(b)) || (isStr(a) && isStr(b)) ? compare[op](a, b) : false;
+    if (op in arithmetic) return isNum(a) && isNum(b) ? arithmetic[op](a, b) : null;
+    throw new Error(`[jsonui] unknown operator "${op}"`);
+  };
+
+  // A template's parts are text, as strings, and expressions, as trees.
+  const templateKey = "$template";
+  const isTemplate = (v) => v != null && typeof v === "object" && !Array.isArray(v) && Object.hasOwn(v, templateKey) && Array.isArray(v[templateKey]);
+  const render = (parts, data) => parts.map((p) => (isStr(p) ? p : display(evaluate(p, data)))).join("");
+
+  popui.expr = { evaluate, render };
+
+  // Computed values are defined on the panel data as getters, which read
+  // the data like any other path, follow it as it changes, and stay out of
+  // its JSON, so snapshots, "dispatch" and validation never see them.
+  //
+  // While one is read, each value it reads is worked out once and kept
+  // until the read ends, so values that read each other several times,
+  // such as c2 = c1 + c1 and c3 = c2 + c2, take linear time rather than
+  // exponential. Nothing is kept between reads, so they see changes.
+  const computedData = new WeakSet();
+  let reading = 0;
+  let memo = null;
+  const computedValue = (tree, data) => {
+    if (memo?.has(tree)) return memo.get(tree);
+    if (reading++ === 0) memo = new Map();
+    try {
+      const v = evaluate(tree, data);
+      memo.set(tree, v);
+      return v;
+    } finally {
+      if (--reading === 0) memo = null;
+    }
+  };
+  const defineComputed = (root, data) => {
+    if (!root || computedData.has(data)) return;
+    const raw = root.getAttribute("x-jsonui-computed");
+    if (!raw) return;
+    computedData.add(data);
+    for (const [name, tree] of Object.entries(JSON.parse(raw))) {
+      if (unsafeKeys.has(name)) continue;
+      Object.defineProperty(data, name, { get: () => computedValue(tree, data), enumerable: false, configurable: true });
+    }
+  };
+
+  // interpolate replaces {{path}} placeholders in strings, and fills in
+  // templates, recursively.
   const interpolate = (value, data) => {
+    if (isTemplate(value)) return render(value[templateKey], data);
     if (typeof value === "string") {
       return value.replace(/\{\{\s*([\w$.]+)\s*\}\}/g, (_, p) => {
         const v = get(data, p);
@@ -261,6 +435,8 @@
     Alpine.magic("actions", (el) => (list, event) => {
       const root = el.closest("[data-popui-panel]");
       const data = root ? Alpine.closestDataStack(root)[0] : Alpine.$data(el);
+      // x-init runs before x-jsonui-computed, so its actions define them.
+      defineComputed(root, data);
       return popui.actions.run(list, { el, event, data });
     });
 
@@ -268,6 +444,10 @@
       const root = el.closest("[data-popui-panel]");
       return root ? errorsAPI(root, errorState(root)) : noErrors;
     });
+
+    // x-jsonui-computed is rendered on the root of panels with computed
+    // values, with their trees by name.
+    Alpine.directive("jsonui-computed", (el) => defineComputed(el, Alpine.closestDataStack(el)[0]));
 
     // x-jsonui-errors is rendered on the root of panels with fields, with
     // the panel's schemas, if any. The data is validated shortly after it

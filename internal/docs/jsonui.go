@@ -72,6 +72,66 @@ const jsonuiFormExample = `{
   ]
 }`
 
+// jsonuiExpressionsExample works out a quote from the data with computed
+// values, which follow the data as it's edited.
+const jsonuiExpressionsExample = `{
+  "data": {
+    "plan": "pro",
+    "seats": 3,
+    "plans": [
+      { "id": "starter", "name": "Starter", "price": 10 },
+      { "id": "pro", "name": "Pro", "price": 25 }
+    ]
+  },
+  "computed": {
+    "chosen": "find(plans, 'id', plan)",
+    "total": "(chosen.price ?? 0) * (number(seats) ?? 0)",
+    "summary": "chosen ? chosen.name + ' for ' + seats + ' seats: €' + total + ' a month' : 'Choose a plan'",
+    "large": "total >= 100"
+  },
+  "components": [
+    {
+      "is": "form",
+      "on": { "submit.prevent": { "action": "alert", "message": "Ordering {{ chosen.name }} ({{ count(plans) }} plans available)" } },
+      "children": [
+        {
+          "is": "select",
+          "props": { "label": "Plan" },
+          "model": "plan",
+          "children": [{ "is": "option", "each": "plans", "bind": { "value": "item.id", "label": "item.name" } }]
+        },
+        { "is": "input", "props": { "label": "Seats", "type": "number" }, "model": "seats" },
+        { "is": "description", "children": [{ "is": "text", "bind": "summary" }] },
+        { "is": "description", "show": "large", "children": [{ "is": "text", "text": "Ask us about volume pricing." }] },
+        { "is": "button_group", "props": { "align": "right" }, "children": [{ "is": "button", "children": [{ "is": "text", "text": "Order" }] }] }
+      ]
+    }
+  ]
+}`
+
+// jsonuiSummaryExample names the item chosen from a list in a param, by
+// looking it up with an expression.
+const jsonuiSummaryExample = `{
+  "data": { "config": { "agent": "" }, "agents": [] },
+  "handlers": {
+    "load": { "action": "app.request", "path": "/agents", "into": "agents" },
+    "update": {
+      "action": "step.update",
+      "summary": "{{ find(agents, 'id', config.agent).label ?? config.agent }}"
+    }
+  },
+  "init": "load",
+  "components": [
+    {
+      "is": "select",
+      "props": { "label": "Agent" },
+      "model": "config.agent",
+      "on": { "change": "update" },
+      "children": [{ "is": "option", "each": "agents", "bind": { "value": "item.id", "label": "item.label" } }]
+    }
+  ]
+}`
+
 const jsonuiGoExample = `import "github.com/invopop/popui.go/jsonui"
 
 // Strict by default: only the built-in actions plus the ones listed here.

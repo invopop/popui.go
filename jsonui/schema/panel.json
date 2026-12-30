@@ -1864,6 +1864,79 @@
         "init": {
           "$ref": "#/$defs/Handler",
           "description": "Init is run once when the panel starts, like an \"on\" handler: an\naction, the name of one of the panel's handlers, or a list of\neither, e.g. \"update\" so the host receives the initial data."
+        },
+        "computed": {
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "description": "An expression, e.g. find(agents, 'id', config.agent).label"
+          },
+          "propertyNames": {
+            "not": {
+              "enum": [
+                "item",
+                "index",
+                "init",
+                "destroy",
+                "arguments",
+                "await",
+                "break",
+                "case",
+                "catch",
+                "class",
+                "const",
+                "continue",
+                "debugger",
+                "default",
+                "delete",
+                "do",
+                "else",
+                "enum",
+                "eval",
+                "export",
+                "extends",
+                "false",
+                "finally",
+                "for",
+                "function",
+                "if",
+                "implements",
+                "import",
+                "in",
+                "Infinity",
+                "instanceof",
+                "interface",
+                "let",
+                "NaN",
+                "new",
+                "null",
+                "package",
+                "private",
+                "protected",
+                "public",
+                "return",
+                "static",
+                "String",
+                "super",
+                "switch",
+                "this",
+                "throw",
+                "true",
+                "try",
+                "typeof",
+                "undefined",
+                "var",
+                "void",
+                "while",
+                "with",
+                "yield"
+              ]
+            },
+            "pattern": "^[A-Za-z_][\\w$]*$"
+          },
+          "type": "object",
+          "maxProperties": 64,
+          "description": "Computed names values worked out from the data with expressions,\ne.g. {\"agent_label\": \"find(agents, 'id', config.agent).label\"}.\nThey're read like data paths, in \"bind\", \"show\", \"each\" and action\nplaceholders, and follow the data as it changes, but can't be\nchanged and aren't part of the data the panel sends. Names must be\nplain identifiers not already in the data, and can't start with $ or\nbe \"item\", \"index\", one of Alpine's hooks (init, destroy) or a\nJavaScript keyword. Requires data."
         }
       },
       "additionalProperties": false,
@@ -2585,7 +2658,7 @@
         },
         "message": {
           "type": "string",
-          "description": "Text to show; {{path}} placeholders are replaced with data values."
+          "description": "Text to show; {{...}} placeholders are replaced with data values or expressions, e.g. {{customer.name}} or {{count(lines)}}."
         },
         "into": {
           "type": "string",
@@ -2664,7 +2737,7 @@
           "description": "Data path to change, e.g. \"customer.name\"."
         },
         "value": {
-          "description": "New value; strings may use {{path}} placeholders."
+          "description": "New value; strings may use {{...}} placeholders of data paths or expressions."
         },
         "into": {
           "type": "string",

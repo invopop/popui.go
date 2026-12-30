@@ -59,6 +59,9 @@ func (b *panelBuilder) uploadFile(n *Node) (templ.Component, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%s model: %w", n.Component, err)
 	}
+	if err := b.writable(n.Model); err != nil {
+		return nil, fmt.Errorf("%s model: %w", n.Component, err)
+	}
 	if !inLoop {
 		if _, err := lookup(b.data, n.Model); err != nil {
 			return nil, fmt.Errorf("%s model: %w", n.Component, err)

@@ -50,6 +50,7 @@ import (
 
 	"github.com/a-h/templ"
 	popui "github.com/invopop/popui.go"
+	"github.com/invopop/popui.go/jsonui/expr"
 )
 
 // Panel is the root of a JSON UI description.
@@ -74,6 +75,15 @@ type Panel struct {
 	// action, the name of one of the panel's handlers, or a list of
 	// either, e.g. "update" so the host receives the initial data.
 	Init json.RawMessage `json:"init,omitempty"`
+	// Computed names values worked out from the data with expressions,
+	// e.g. {"agent_label": "find(agents, 'id', config.agent).label"}.
+	// They're read like data paths, in "bind", "show", "each" and action
+	// placeholders, and follow the data as it changes, but can't be
+	// changed and aren't part of the data the panel sends. Names must be
+	// plain identifiers not already in the data, and can't start with $ or
+	// be "item", "index", one of Alpine's hooks (init, destroy) or a
+	// JavaScript keyword. Requires data.
+	Computed map[string]string `json:"computed,omitempty"`
 }
 
 // Node is a single element in the JSON component tree.
@@ -293,6 +303,13 @@ func (d *Panel) Component(opts Options) (templ.Component, error) {
 			return nil, err
 		}
 	}
+	if err := b.checkDataKeys(); err != nil {
+		return nil, err
+	}
+	computed, err := b.computed(d.Computed)
+	if err != nil {
+		return nil, err
+	}
 	// Resolve every handler up front so mistakes are reported even when a
 	// handler isn't used.
 	b.handlers = make(map[string][]map[string]any, len(d.Handlers))
@@ -329,7 +346,7 @@ func (d *Panel) Component(opts Options) (templ.Component, error) {
 	if xdata == "" {
 		return body, nil
 	}
-	return withChildren(panelRoot(xdata, xinit, hasErrors, schemas), body), nil
+	return withChildren(panelRoot(xdata, xinit, hasErrors, schemas, computed), body), nil
 }
 
 // parseData returns the compact x-data JSON for the panel along with
@@ -361,6 +378,9 @@ type panelBuilder struct {
 	handlers map[string][]map[string]any
 	// loops are the list expressions of the "each" nodes being built.
 	loops []string
+	// computedLoops says, for each of loops, whether its items come from a
+	// computed value, so they can't be changed through "item".
+	computedLoops []bool
 	// conds are the "show" conditions of the nodes being built inside the
 	// current select.
 	conds []string
@@ -370,6 +390,8 @@ type panelBuilder struct {
 	validator *Validator
 	// fields counts the form controls that show errors for their model.
 	fields int
+	// computedNames are the panel's computed values, by name.
+	computedNames map[string]*expr.Expr
 }
 
 func (b *panelBuilder) buildAll(nodes []Node) (templ.Component, error) {
@@ -506,7 +528,7 @@ func (b *panelBuilder) selectState(n *Node) (*selectState, error) {
 		}
 		s.model = expr
 		if !inLoop {
-			s.value, _ = lookup(b.data, n.Model) //nolint:errcheck // checked by livePath in strict mode
+			s.value, _ = b.lookup(n.Model) //nolint:errcheck // checked by livePath in strict mode
 		}
 	}
 	return s, nil
@@ -540,17 +562,17 @@ func (b *panelBuilder) text(n *Node) (templ.Component, error) {
 		if b.data == nil {
 			return nil, errors.New("text bind: panel data must be set")
 		}
-		v, err := lookup(b.data, expr)
+		v, err := b.lookup(expr)
 		if err != nil {
 			return nil, fmt.Errorf("text bind: %w", err)
 		}
 		text = display(v)
 	} else if b.data != nil && dataPath.MatchString(expr) {
-		if v, err := lookup(b.data, expr); err == nil {
+		if v, err := b.lookup(expr); err == nil {
 			text = display(v)
 		}
 	}
-	return boundText(text, alpinePath(expr)), nil
+	return boundText(text, b.readPath(expr)), nil
 }
 
 // props returns the node's props with any bind, model and on values from
@@ -696,7 +718,7 @@ func (b *panelBuilder) bindProps(typ string, props map[string]json.RawMessage, l
 			itemProps[strings.ToLower(prop)] = true
 			continue // only known once Alpine renders the item
 		}
-		v, err := lookup(b.data, path)
+		v, err := b.lookup(path)
 		if err != nil {
 			return nil, fmt.Errorf("%s bind %s: %w", typ, prop, err)
 		}
@@ -713,6 +735,9 @@ func (b *panelBuilder) model(typ string, props map[string]json.RawMessage, attrs
 	prop, ok := modelProps[typ]
 	if !ok {
 		return fmt.Errorf("%s: model is only supported on form controls", typ)
+	}
+	if err := b.writable(path); err != nil {
+		return fmt.Errorf("%s model: %w", typ, err)
 	}
 	if expr, inLoop, err := b.livePath(path); err == nil && inLoop {
 		// The item's value is only known once Alpine renders it.
@@ -845,8 +870,17 @@ func (b *panelBuilder) resolve(raw json.RawMessage, refs bool) ([]map[string]any
 					}
 				}
 			}
+			if err := b.checkActionKeys(item); err != nil {
+				return nil, fmt.Errorf("action %q: %w", name, err)
+			}
 			if err := checkActionPaths(name, item); err != nil {
 				return nil, err
+			}
+			if err := b.actionWrites(name, item); err != nil {
+				return nil, err
+			}
+			if err := b.actionTemplates(item); err != nil {
+				return nil, fmt.Errorf("action %q: %w", name, err)
 			}
 			list = append(list, item)
 		default:
@@ -877,7 +911,7 @@ func alpinePath(path string) string {
 				out.WriteByte('.')
 			}
 			out.WriteString(key)
-		case strings.Trim(key, "0123456789") == "":
+		case arrayIndex.MatchString(key):
 			out.WriteString("[" + key + "]")
 		default:
 			out.WriteString("['" + key + "']")
@@ -885,6 +919,10 @@ func alpinePath(path string) string {
 	}
 	return out.String()
 }
+
+// arrayIndex matches the path segments that are list indexes, as
+// JavaScript writes them: other digits, such as "01", are object members.
+var arrayIndex = regexp.MustCompile(`^(0|[1-9][0-9]*)$`)
 
 // unsafeKeys are path segments that reach JavaScript object prototypes.
 var unsafeKeys = []string{"__proto__", "prototype", "constructor"}
@@ -903,14 +941,20 @@ func safePath(path string) bool {
 	return true
 }
 
-// checkActionPaths checks the action params that jsonui.js writes to as
-// data paths: into and busy, and the path of the built-in set action.
-func checkActionPaths(name string, action map[string]any) error {
+// writtenParams lists the params of an action that jsonui.js writes to as
+// data paths.
+func writtenParams(name string) []string {
 	keys := []string{"into", "busy"}
 	if name == actionSet {
 		keys = append(keys, "path")
 	}
-	for _, key := range keys {
+	return keys
+}
+
+// checkActionPaths checks the action params that jsonui.js writes to as
+// data paths: into and busy, and the path of the built-in set action.
+func checkActionPaths(name string, action map[string]any) error {
+	for _, key := range writtenParams(name) {
 		v, ok := action[key]
 		if !ok {
 			continue
@@ -943,7 +987,7 @@ func lookup(data map[string]any, path string) (any, error) {
 				continue
 			}
 			i, err := strconv.Atoi(key)
-			if err != nil || i < 0 || i >= len(v) {
+			if err != nil || !arrayIndex.MatchString(key) || i >= len(v) {
 				return nil, fmt.Errorf("data has no %q", path)
 			}
 			cur = v[i]
